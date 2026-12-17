@@ -401,6 +401,10 @@ export interface Frame {
   image: string | Media;
   pricePerInch: number;
   widthInches: number;
+  /**
+   * ใช้ตอนรูปลายกรอบเป็นรูปกรอบทั้งอัน (กลางภาพโปร่งใส/ขาว) ใส่เปอร์เซ็นต์ความหนาของกรอบเทียบกับความกว้างรูป เช่น 16
+   */
+  borderSlicePercent?: number | null;
   material?: ('wood' | 'metal' | 'plastic') | null;
   updatedAt: string;
   createdAt: string;
@@ -699,6 +703,7 @@ export interface FramesSelect<T extends boolean = true> {
   image?: T;
   pricePerInch?: T;
   widthInches?: T;
+  borderSlicePercent?: T;
   material?: T;
   updatedAt?: T;
   createdAt?: T;

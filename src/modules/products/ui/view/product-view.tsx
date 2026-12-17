@@ -183,6 +183,14 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     }
   };
 
+  // เลือกลายกรอบแรกให้อัตโนมัติ จะได้เห็นพรีวิวและราคาทันที
+  useEffect(() => {
+    const first = frames[0];
+    if (customizable && first) {
+      setCustom((c) => (c.frameId ? c : { ...c, frameId: first.id }));
+    }
+  }, [customizable, frames]);
+
   const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
   const selectedMat = mats.find((m) => m.id === custom.matId) ?? null;
 
@@ -233,10 +241,9 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
 
   // px ต่อนิ้วสำหรับพรีวิว: ให้ขนาดจริงของกรอบ/Mat สัมพันธ์กับขนาดภาพ
   const pxPerInch = 320 / Math.max(custom.widthInches || 8, 1);
-  const previewFramePx = Math.min(
-    Math.max((selectedFrame?.widthInches ?? 0.75) * pxPerInch, 6),
-    48
-  );
+  const previewFramePx = selectedFrame
+    ? Math.min(Math.max(selectedFrame.widthInches * pxPerInch, 8), 56)
+    : 0;
   const previewMatPx = selectedMat
     ? Math.min(Math.max(MAT_BORDER_INCHES * pxPerInch, 8), 70)
     : 0;
@@ -258,7 +265,8 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           {customizable ? (
             <div className="p-4 lg:sticky lg:top-4">
               <FrameVisualizer
-                imageSrc={artworkUrl || data.image?.url || "/placeholder.png"}
+                imageSrc={artworkUrl}
+                frameSlicePercent={selectedFrame?.borderSlicePercent ?? 16}
                 frameImageSrc={
                   selectedFrame && typeof selectedFrame.image === "object"
                     ? selectedFrame.image?.url

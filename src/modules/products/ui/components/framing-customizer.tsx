@@ -122,7 +122,7 @@ export const FramingCustomizer = ({
               >
                 <div className="relative h-14 w-full mb-2 overflow-hidden rounded bg-gray-100">
                   {url && (
-                    <Image src={url} alt={frame.name} fill sizes="120px" className="object-cover" />
+                    <Image src={url} alt={frame.name} fill sizes="120px" className="object-contain" />
                   )}
                 </div>
                 <p className="font-medium leading-tight">{frame.name}</p>

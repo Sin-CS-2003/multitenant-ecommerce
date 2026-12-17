@@ -46,6 +46,18 @@ export const Frames: CollectionConfig = {
       required: true,
     },
     {
+      name: "borderSlicePercent",
+      type: "number",
+      label: "ความหนาขอบในรูป (% ของรูป) สำหรับพรีวิว",
+      defaultValue: 16,
+      min: 5,
+      max: 40,
+      admin: {
+        description:
+          "ใช้ตอนรูปลายกรอบเป็นรูปกรอบทั้งอัน (กลางภาพโปร่งใส/ขาว) ใส่เปอร์เซ็นต์ความหนาของกรอบเทียบกับความกว้างรูป เช่น 16",
+      },
+    },
+    {
       name: "material",
       type: "select",
       options: [
