@@ -71,6 +71,12 @@ export async function priceCartLines(
     const mat = item.matId ? matById.get(item.matId) : undefined;
 
     if (product.customizable) {
+      // A product tied to one frame can only be bought with that frame.
+      const lockedFrameId =
+        typeof product.frame === "object" && product.frame ? product.frame.id : product.frame;
+      if (lockedFrameId && item.frameId !== lockedFrameId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This product uses a fixed frame" });
+      }
       if (item.artworkId && !artworks.docs.some((a) => a.id === item.artworkId)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Uploaded image not found" });
       }

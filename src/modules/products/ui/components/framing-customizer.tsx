@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 
 import { cn, formatCurrency } from "@/lib/utils";
@@ -28,6 +29,8 @@ interface FramingCustomizerProps {
   onClearArtwork: () => void;
   /** Set the height from the width so the frame matches the photo's proportions */
   onMatchRatio?: () => void;
+  /** Photo's width/height. When set, the ratio lock keeps the frame in proportion. */
+  artworkRatio?: number | null;
 }
 
 const mediaUrl = (m: string | Media | null | undefined) =>
@@ -47,9 +50,28 @@ export const FramingCustomizer = ({
   onPickArtwork,
   onClearArtwork,
   onMatchRatio,
+  artworkRatio,
 }: FramingCustomizerProps) => {
+  const [lockRatio, setLockRatio] = useState(true);
   const set = (patch: Partial<CustomizerValue>) =>
     onChange({ ...value, ...patch });
+
+  const clamp = (n: number) => Math.min(Math.max(n, MIN_SIZE_INCHES), MAX_SIZE_INCHES);
+  const ratio = artworkRatio && lockRatio ? artworkRatio : null;
+
+  // change width (and height with it when the ratio is locked)
+  const setWidth = (w: number) =>
+    set(
+      ratio && w > 0
+        ? { widthInches: w, heightInches: clamp(Math.round((w / ratio) * 2) / 2) }
+        : { widthInches: w }
+    );
+  const setHeight = (h: number) =>
+    set(
+      ratio && h > 0
+        ? { heightInches: h, widthInches: clamp(Math.round(h * ratio * 2) / 2) }
+        : { heightInches: h }
+    );
 
   const sizeInvalid = (n: number) =>
     n < MIN_SIZE_INCHES || n > MAX_SIZE_INCHES;
@@ -104,7 +126,17 @@ export const FramingCustomizer = ({
 
       {/* --- Frame --- */}
       <section>
-        <h3 className="text-sm font-medium mb-2">เลือกลายกรอบ (Frame)</h3>
+        <h3 className="text-sm font-medium mb-2">
+          {frames.length === 1 ? "กรอบ" : "เลือกลายกรอบ (Frame)"}
+        </h3>
+        {frames.length === 1 && frames[0] ? (
+          <p className="text-sm">
+            {frames[0].name}{" "}
+            <span className="text-muted-foreground">
+              · {formatCurrency(frames[0].pricePerInch)}/นิ้ว
+            </span>
+          </p>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {frames.map((frame) => {
             const selected = value.frameId === frame.id;
@@ -138,6 +170,7 @@ export const FramingCustomizer = ({
             </p>
           )}
         </div>
+        )}
       </section>
 
       {/* --- Mat --- */}
@@ -209,6 +242,26 @@ export const FramingCustomizer = ({
             );
           })}
         </div>
+        <input
+          type="range"
+          aria-label="ปรับความกว้างกรอบ"
+          min={MIN_SIZE_INCHES}
+          max={MAX_SIZE_INCHES}
+          step={0.5}
+          value={clamp(value.widthInches || MIN_SIZE_INCHES)}
+          onChange={(e) => setWidth(Number(e.target.value))}
+          className="w-full mb-3 accent-black"
+        />
+        {artworkRatio && (
+          <label className="flex items-center gap-2 text-sm mb-3">
+            <input
+              type="checkbox"
+              checked={lockRatio}
+              onChange={(e) => setLockRatio(e.target.checked)}
+            />
+            รักษาสัดส่วนตามรูปของฉัน
+          </label>
+        )}
         <div className="flex items-center gap-3">
           <label className="text-sm">
             กว้าง
@@ -219,7 +272,7 @@ export const FramingCustomizer = ({
               max={MAX_SIZE_INCHES}
               step={0.5}
               value={value.widthInches || ""}
-              onChange={(e) => set({ widthInches: clampInput(e.target.value) })}
+              onChange={(e) => setWidth(clampInput(e.target.value))}
               aria-invalid={sizeInvalid(value.widthInches)}
               className="ml-2 h-10 w-24 rounded-md border px-3 aria-[invalid=true]:border-red-500"
             />
@@ -234,7 +287,7 @@ export const FramingCustomizer = ({
               max={MAX_SIZE_INCHES}
               step={0.5}
               value={value.heightInches || ""}
-              onChange={(e) => set({ heightInches: clampInput(e.target.value) })}
+              onChange={(e) => setHeight(clampInput(e.target.value))}
               aria-invalid={sizeInvalid(value.heightInches)}
               className="ml-2 h-10 w-24 rounded-md border px-3 aria-[invalid=true]:border-red-500"
             />

@@ -97,7 +97,15 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     ...trpc.framing.getOptions.queryOptions(),
     enabled: customizable,
   });
-  const frames = useMemo(() => framing?.frames ?? [], [framing]);
+  // ถ้าสินค้าผูกกับกรอบเฉพาะแบบ ให้ลูกค้าใช้กรอบนั้นเท่านั้น (อยากได้แบบอื่นให้ไปดูสินค้าอื่น)
+  const productFrameId =
+    typeof productData.frame === "object" && productData.frame
+      ? productData.frame.id
+      : (productData.frame as string | null | undefined);
+  const frames = useMemo(() => {
+    const all = framing?.frames ?? [];
+    return productFrameId ? all.filter((f) => f.id === productFrameId) : all;
+  }, [framing, productFrameId]);
   const mats = useMemo(() => framing?.mats ?? [], [framing]);
 
   const [custom, setCustom] = useState<CustomizerValue>({
@@ -423,6 +431,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                   onPickArtwork={handlePickArtwork}
                   onClearArtwork={() => setArtworkFile(null)}
                   onMatchRatio={artworkRatio ? handleMatchRatio : undefined}
+                  artworkRatio={artworkRatio}
                 />
                 {pricing.breakdown ? (
                   <ul className="text-sm text-muted-foreground border rounded-md p-3 mt-2 space-y-1">

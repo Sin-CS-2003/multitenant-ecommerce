@@ -81,6 +81,18 @@ export const Products: CollectionConfig = {
     },
 
     {
+      name: 'frame',
+      label: 'Frame used by this product',
+      type: 'relationship',
+      relationTo: 'frames',
+      hasMany: false,
+      admin: {
+        condition: (data) => Boolean(data?.customizable),
+        description:
+          'The frame this product sells (its price per inch and preview image). Customers upload their own picture to see it in this frame and pick the size. Leave empty to let customers choose from all frames.',
+      },
+    },
+    {
       name: 'category',
       type: 'relationship',
       relationTo: 'categories',

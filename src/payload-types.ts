@@ -276,6 +276,10 @@ export interface Product {
    * If checked, customers choose a frame, mat and size on the product page. The base price above is added to the frame/mat cost, and shipping address is collected at checkout.
    */
   customizable?: boolean | null;
+  /**
+   * The frame this product sells (its price per inch and preview image). Customers upload their own picture to see it in this frame and pick the size. Leave empty to let customers choose from all frames.
+   */
+  frame?: (string | null) | Frame;
   category?: (string | null) | Category;
   tags?: (string | Tag)[] | null;
   image?: (string | null) | Media;
@@ -307,6 +311,27 @@ export interface Product {
    * If checked, this product will be archived
    */
   isArchived?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * จัดการลายกรอบรูปและราคาต่อนิ้ว (Moulding Inventory)
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frames".
+ */
+export interface Frame {
+  id: string;
+  name: string;
+  sku?: string | null;
+  image: string | Media;
+  pricePerInch: number;
+  widthInches: number;
+  /**
+   * ใช้ตอนรูปลายกรอบเป็นรูปกรอบทั้งอัน (กลางภาพโปร่งใส/ขาว) ใส่เปอร์เซ็นต์ความหนาของกรอบเทียบกับความกว้างรูป เช่น 16
+   */
+  borderSlicePercent?: number | null;
+  material?: ('wood' | 'metal' | 'plastic') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -385,27 +410,6 @@ export interface Review {
   rating: number;
   product: string | Product;
   user: string | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * จัดการลายกรอบรูปและราคาต่อนิ้ว (Moulding Inventory)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "frames".
- */
-export interface Frame {
-  id: string;
-  name: string;
-  sku?: string | null;
-  image: string | Media;
-  pricePerInch: number;
-  widthInches: number;
-  /**
-   * ใช้ตอนรูปลายกรอบเป็นรูปกรอบทั้งอัน (กลางภาพโปร่งใส/ขาว) ใส่เปอร์เซ็นต์ความหนาของกรอบเทียบกับความกว้างรูป เช่น 16
-   */
-  borderSlicePercent?: number | null;
-  material?: ('wood' | 'metal' | 'plastic') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -608,6 +612,7 @@ export interface ProductsSelect<T extends boolean = true> {
         id?: T;
       };
   customizable?: T;
+  frame?: T;
   category?: T;
   tags?: T;
   image?: T;
