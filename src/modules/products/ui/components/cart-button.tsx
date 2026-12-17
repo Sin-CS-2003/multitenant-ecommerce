@@ -17,6 +17,11 @@ interface Props {
      */
     configurable?: boolean;
     selection?: Omit<CartLineInput, "productId" | "lineId">;
+    /**
+     * Runs just before adding (e.g. to upload the customer's image) and may
+     * return extra fields for the cart line. Throw to cancel the add.
+     */
+    prepareSelection?: () => Promise<Partial<Omit<CartLineInput, "productId" | "lineId">>>;
     disabled?: boolean;
     onAdded?: () => void;
 };
@@ -27,6 +32,7 @@ export const CartButton = ({
     isPurchased,
     configurable,
     selection,
+    prepareSelection,
     disabled,
     onAdded,
 }: Props) => {
@@ -53,9 +59,14 @@ export const CartButton = ({
                 variant="elevated"
                 disabled={disabled}
                 className={cn("flex-1 bg-pink-400", inCart && "bg-white")}
-                onClick={() => {
-                    cart.addLine({ productId, ...selection });
-                    onAdded?.();
+                onClick={async () => {
+                    try {
+                        const extra = prepareSelection ? await prepareSelection() : {};
+                        cart.addLine({ productId, ...selection, ...extra });
+                        onAdded?.();
+                    } catch {
+                        // prepareSelection reports its own error to the user
+                    }
                 }}
             >
                 {inCart ? "Add another to cart" : "Add to cart"}

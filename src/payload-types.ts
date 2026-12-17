@@ -350,6 +350,10 @@ export interface Order {
     widthInches?: number | null;
     heightInches?: number | null;
   };
+  /**
+   * Image uploaded by the customer to be framed
+   */
+  artwork?: (string | null) | Media;
   shipping?: {
     recipientName?: string | null;
     phone?: string | null;
@@ -655,6 +659,7 @@ export interface OrdersSelect<T extends boolean = true> {
         widthInches?: T;
         heightInches?: T;
       };
+  artwork?: T;
   shipping?:
     | T
     | {

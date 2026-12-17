@@ -22,6 +22,12 @@ interface FramingCustomizerProps {
   mats: Mat[];
   value: CustomizerValue;
   onChange: (next: CustomizerValue) => void;
+  /** Name of the image the customer picked from their computer, if any */
+  artworkName?: string | null;
+  onPickArtwork: (file: File) => void;
+  onClearArtwork: () => void;
+  /** Set the height from the width so the frame matches the photo's proportions */
+  onMatchRatio?: () => void;
 }
 
 const mediaUrl = (m: string | Media | null | undefined) =>
@@ -37,6 +43,10 @@ export const FramingCustomizer = ({
   mats,
   value,
   onChange,
+  artworkName,
+  onPickArtwork,
+  onClearArtwork,
+  onMatchRatio,
 }: FramingCustomizerProps) => {
   const set = (patch: Partial<CustomizerValue>) =>
     onChange({ ...value, ...patch });
@@ -46,6 +56,52 @@ export const FramingCustomizer = ({
 
   return (
     <div className="flex flex-col gap-6 pt-4">
+      {/* --- Upload own image --- */}
+      <section>
+        <h3 className="text-sm font-medium mb-2">รูปของคุณ (ไม่บังคับ)</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="border rounded-md px-3 py-2 text-sm cursor-pointer hover:border-black transition">
+            เลือกไฟล์รูปจากเครื่อง
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onPickArtwork(file);
+                e.target.value = ""; // allow picking the same file again
+              }}
+            />
+          </label>
+          {artworkName && (
+            <>
+              <span className="text-sm text-muted-foreground max-w-48 truncate">
+                {artworkName}
+              </span>
+              <button
+                type="button"
+                onClick={onClearArtwork}
+                className="text-sm underline"
+              >
+                ลบรูป
+              </button>
+              {onMatchRatio && (
+                <button
+                  type="button"
+                  onClick={onMatchRatio}
+                  className="text-sm underline"
+                >
+                  ปรับสัดส่วนกรอบตามรูป
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">
+          รองรับ PNG, JPG, WebP ขนาดไม่เกิน 10 MB ไฟล์จะถูกอัปโหลดเมื่อกดเพิ่มลงตะกร้า
+        </p>
+      </section>
+
       {/* --- Frame --- */}
       <section>
         <h3 className="text-sm font-medium mb-2">เลือกลายกรอบ (Frame)</h3>

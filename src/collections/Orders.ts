@@ -105,6 +105,13 @@ export const Orders: CollectionConfig = {
       ],
     },
     {
+      name: "artwork",
+      type: "upload",
+      relationTo: "media",
+      access: adminOnly,
+      admin: { description: "Image uploaded by the customer to be framed" },
+    },
+    {
       name: "shipping",
       type: "group",
       access: adminOnly,

@@ -15,6 +15,7 @@ export type OrderSelection = {
     matName?: string;
     widthInches?: number;
     heightInches?: number;
+    artworkId?: string;
 };
 
 export type CheckoutMetadata = {

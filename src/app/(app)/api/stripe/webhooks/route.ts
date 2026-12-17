@@ -121,6 +121,9 @@ export async function POST(req: Request) {
             : undefined;
 
           for (const item of lineItems) {
+            const { artworkId, ...selection } = parseSelection(
+              item.price.product.metadata.selection
+            );
             await payload.create({
               collection: "orders",
               data: {
@@ -132,7 +135,8 @@ export async function POST(req: Request) {
                 name: item.price.product.name,
                 status: "paid",
                 unitPrice: (item.amount_total ?? 0) / 100,
-                selection: parseSelection(item.price.product.metadata.selection),
+                selection,
+                artwork: artworkId,
                 shipping,
               },
             });

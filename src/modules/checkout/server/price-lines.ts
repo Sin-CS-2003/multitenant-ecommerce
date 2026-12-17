@@ -31,7 +31,9 @@ export async function priceCartLines(
   const frameIds = [...new Set(items.map((i) => i.frameId).filter(Boolean))] as string[];
   const matIds = [...new Set(items.map((i) => i.matId).filter(Boolean))] as string[];
 
-  const [products, frames, mats] = await Promise.all([
+  const artworkIds = [...new Set(items.map((i) => i.artworkId).filter(Boolean))] as string[];
+
+  const [products, frames, mats, artworks] = await Promise.all([
     db.find({
       collection: "products",
       depth: 2, // image, tenant, tenant.image
@@ -50,6 +52,9 @@ export async function priceCartLines(
     matIds.length
       ? db.find({ collection: "mats", depth: 0, pagination: false, where: { id: { in: matIds } } })
       : Promise.resolve({ docs: [] }),
+    artworkIds.length
+      ? db.find({ collection: "media", depth: 0, pagination: false, where: { id: { in: artworkIds } } })
+      : Promise.resolve({ docs: [] }),
   ]);
 
   if (products.docs.length !== productIds.length) {
@@ -66,6 +71,9 @@ export async function priceCartLines(
     const mat = item.matId ? matById.get(item.matId) : undefined;
 
     if (product.customizable) {
+      if (item.artworkId && !artworks.docs.some((a) => a.id === item.artworkId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Uploaded image not found" });
+      }
       if (item.frameId && !frame) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Frame not found" });
       }
@@ -83,6 +91,8 @@ export async function priceCartLines(
       });
 
       const customizable = Boolean(product.customizable);
+      const artworkId = customizable ? item.artworkId || undefined : undefined;
+      if (artworkId) breakdown.summary.push("Artwork: customer's own image");
 
       return {
         lineId: item.lineId,
@@ -95,6 +105,7 @@ export async function priceCartLines(
           matName: customizable ? mat?.name : undefined,
           widthInches: customizable ? item.widthInches ?? undefined : undefined,
           heightInches: customizable ? item.heightInches ?? undefined : undefined,
+          artworkId,
         },
       };
     } catch (error) {

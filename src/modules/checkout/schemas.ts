@@ -9,6 +9,8 @@ export const cartLineSchema = z.object({
   matId: z.string().nullish(),
   widthInches: z.number().positive().nullish(),
   heightInches: z.number().positive().nullish(),
+  /** ID of the customer's uploaded image (media collection) */
+  artworkId: z.string().nullish(),
 });
 
 export type CartLineInput = z.infer<typeof cartLineSchema>;

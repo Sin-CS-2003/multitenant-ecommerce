@@ -6,6 +6,8 @@ export const Media: CollectionConfig = {
   slug: 'media',
   access: {
     read: () => true,
+    // Customers upload their own artwork while customising a frame.
+    create: ({ req }) => Boolean(req.user),
     delete:({ req }) => isSuperAdmin(req.user),
   },
   admin: {
@@ -18,5 +20,7 @@ export const Media: CollectionConfig = {
       required: true,
     },
   ],
-  upload: true,
+  upload: {
+    mimeTypes: ['image/*'],
+  },
 }

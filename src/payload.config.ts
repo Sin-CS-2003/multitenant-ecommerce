@@ -60,6 +60,9 @@ export default buildConfig({
     url: process.env.DATABASE_URI || (() => { throw new Error("DATABASE_URI not found") })(),
   }),
   sharp,
+  upload: {
+    limits: { fileSize: 10_000_000 }, // 10 MB
+  },
   plugins: [
     payloadCloudPlugin(),
     multiTenantPlugin({

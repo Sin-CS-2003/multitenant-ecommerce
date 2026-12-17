@@ -5,7 +5,8 @@
 import Link from "next/link";
 import Image from "next/image";
 // (เพิ่ม/แก้ไข) import useEffect เพิ่มเข้ามา
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { CheckIcon, LinkIcon, StarIcon } from "lucide-react";
@@ -22,6 +23,8 @@ import { Product } from "@/payload-types";
 import {
   calculateLinePrice,
   MAT_BORDER_INCHES,
+  MAX_SIZE_INCHES,
+  MIN_SIZE_INCHES,
   PricingError,
   SIZE_PRESETS,
 } from "@/modules/framing/pricing";
@@ -58,6 +61,7 @@ interface ProductOption {
 
 export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
   const trpc = useTRPC();
+  const router = useRouter();
   const { data } = useSuspenseQuery(
     trpc.products.getOne.queryOptions({ id: productId })
   );
@@ -102,6 +106,82 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     widthInches: SIZE_PRESETS[0].width,
     heightInches: SIZE_PRESETS[0].height,
   });
+
+  // --- รูปของลูกค้า: พรีวิวทันทีจากไฟล์ในเครื่อง, อัปโหลดจริงตอนกดเพิ่มลงตะกร้า ---
+  const [artworkFile, setArtworkFile] = useState<File | null>(null);
+  const [artworkUrl, setArtworkUrl] = useState<string | null>(null);
+  const [artworkRatio, setArtworkRatio] = useState<number | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  // remember the last upload so adding the same image twice does not upload twice
+  const uploaded = useRef<{ file: File; id: string } | null>(null);
+
+  useEffect(() => {
+    if (!artworkFile) {
+      setArtworkUrl(null);
+      setArtworkRatio(null);
+      return;
+    }
+    const url = URL.createObjectURL(artworkFile);
+    setArtworkUrl(url);
+    const img = new window.Image();
+    img.onload = () => setArtworkRatio(img.naturalWidth / img.naturalHeight);
+    img.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [artworkFile]);
+
+  const handlePickArtwork = (file: File) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("รองรับเฉพาะไฟล์ PNG, JPG หรือ WebP");
+      return;
+    }
+    if (file.size > 10_000_000) {
+      toast.error("ไฟล์ใหญ่เกิน 10 MB");
+      return;
+    }
+    setArtworkFile(file);
+  };
+
+  const handleMatchRatio = () => {
+    if (!artworkRatio) return;
+    const height = Math.round((custom.widthInches / artworkRatio) * 2) / 2;
+    setCustom((c) => ({
+      ...c,
+      heightInches: Math.min(Math.max(height, MIN_SIZE_INCHES), MAX_SIZE_INCHES),
+    }));
+  };
+
+  // อัปโหลดรูปไปที่ media แล้วคืน id เพื่อเก็บในตะกร้า/ออเดอร์
+  const uploadArtwork = async (): Promise<{ artworkId?: string }> => {
+    if (!artworkFile) return {};
+    if (uploaded.current?.file === artworkFile) {
+      return { artworkId: uploaded.current.id };
+    }
+
+    setIsUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", artworkFile);
+      form.append("_payload", JSON.stringify({ alt: "Customer artwork" }));
+
+      const res = await fetch("/api/media", { method: "POST", body: form });
+
+      if (res.status === 401 || res.status === 403) {
+        toast.error("กรุณาเข้าสู่ระบบก่อนอัปโหลดรูป");
+        router.push("/sign-in");
+        throw new Error("unauthenticated");
+      }
+      if (!res.ok) {
+        toast.error("อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง");
+        throw new Error("upload failed");
+      }
+
+      const json = (await res.json()) as { doc: { id: string } };
+      uploaded.current = { file: artworkFile, id: json.doc.id };
+      return { artworkId: json.doc.id };
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
   const selectedMat = mats.find((m) => m.id === custom.matId) ?? null;
@@ -178,7 +258,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           {customizable ? (
             <div className="p-4 lg:sticky lg:top-4">
               <FrameVisualizer
-                imageSrc={data.image?.url || "/placeholder.png"}
+                imageSrc={artworkUrl || data.image?.url || "/placeholder.png"}
                 frameImageSrc={
                   selectedFrame && typeof selectedFrame.image === "object"
                     ? selectedFrame.image?.url
@@ -234,7 +314,8 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                     tenantSlug={tenantSlug}
                     configurable={configurable}
                     selection={cartSelection}
-                    disabled={customizable && !!pricing.error}
+                    prepareSelection={customizable ? uploadArtwork : undefined}
+                    disabled={(customizable && !!pricing.error) || isUploading}
                     onAdded={() => toast.success("เพิ่มลงตะกร้าแล้ว")}
                   />
                   <Button
@@ -330,6 +411,10 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                   mats={mats}
                   value={custom}
                   onChange={setCustom}
+                  artworkName={artworkFile?.name}
+                  onPickArtwork={handlePickArtwork}
+                  onClearArtwork={() => setArtworkFile(null)}
+                  onMatchRatio={artworkRatio ? handleMatchRatio : undefined}
                 />
                 {pricing.breakdown ? (
                   <ul className="text-sm text-muted-foreground border rounded-md p-3 mt-2 space-y-1">
