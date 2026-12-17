@@ -5,129 +5,133 @@ import { stripe } from "./lib/stripe";
 
 const categories = [
   {
-    name: "All",
-    slug: "all",
-  },
-  {
-    name: "Style Frame",
+    name: "Custom Wall Frames",
     color: "#FFB347",
-    slug: "style-frame",
+    slug: "custom-wall-frames",
     subcategories: [
-      { name: "Loft", slug: "loft"},
-      { name: "Louis", slug: "louis" },
-      { name: "Ornate", slug: "ornate"},
-      { name: "Modern", slug: "modern" },
-      { name: "Vintage", slug: "vintage" },
-      { name: "Scandinavian", slug: "scandinavian" },
-      { name: "Classic Style", slug: "classic-style" },
+      { name: "Modern Frame", slug: "modern-frame" },
+      { name: "Rustic Frame", slug: "rustic-frame" },
+      { name: "Ornate Frame", slug: "ornate-frame" },
+      { name: "Classic Frame", slug: "classic-frame" },
+      { name: "Minimalist Frame", slug: "minimalist-frame" },
     ],
   },
   {
-    name: "Material",
+    name: "Holiday Gifts",
     color: "#7EC8E3",
-    slug: "material",
+    slug: "holiday-gifts",
     subcategories: [
-      { name: "PS Frame", slug: "ps-frame" },
-      { name: "Polystyrene", slug: "polystyrene" },
-      { name: "Metal Frame", slug: "metal-frame" },
-      { name: "Wooden Frame", slug: "wooden-frame" },
-      { name: "Acrylic Frame", slug: "acrylic-frame" },
+      { name: "Wedding Frames", slug: "wedding-frames" },
+      { name: "Birthday Frames", slug: "birthday-frames" },
+      { name: "Christmas Frames", slug: "christmas-frames" },
+      { name: "Graduation Frames", slug: "graduation-frames" },
+      { name: "Anniversary Frames", slug: "anniversary-frames" },
     ],
   },
   {
-    name: "Structure & Use",
+    name: "Ornaments",
     color: "#D8B5FF",
-    slug: "structure-use",
+    slug: "ornaments",
     subcategories: [
-      { name: "Clip Frame", slug: "clip-frame" },
-      { name: "Floating Frame", slug: "floating-frame" },
-      { name: "Shadow Box Frame", slug: "shadow-box-frame" },
-      { name: "Digital Photo Frame", slug: "digital-photo-frame" },
-      { name: "Canvas Floater Frame", slug: "canvas-floater-frame" },
+      { name: "Photo Ornaments", slug: "photo-ornaments" },
+      { name: "Glass Ornaments", slug: "glass-ornaments" },
+      { name: "Metal Ornaments", slug: "metal-ornaments" },
+      { name: "Wooden Ornaments", slug: "wooden-ornaments" },
+      { name: "Ceramic Ornaments", slug: "ceramic-ornaments" },
     ],
   },
   {
-    name: "Other",
-    slug: "other",
-  },
-  {
-    name: "Education",
+    name: "Tabletop Frames",
     color: "#FFE066",
-    slug: "education",
+    slug: "tabletop-frames",
     subcategories: [
-      { name: "Online Courses", slug: "online-courses" },
-      { name: "Tutoring", slug: "tutoring" },
-      { name: "Test Preparation", slug: "test-preparation" },
-      { name: "Language Learning", slug: "language-learning" },
+      { name: "Easel Frame", slug: "easel-frame" },
+      { name: "Desktop Frame", slug: "desktop-frame" },
+      { name: "Collage Frame", slug: "collage-frame" },
+      { name: "Multi-Photo Frame", slug: "multi-photo-frame" },
+      { name: "Digital Tabletop Frame", slug: "digital-tabletop-frame" },
     ],
   },
-]
+  {
+    name: "Gallery Walls",
+    color: "#77DD77",
+    slug: "gallery-walls",
+    subcategories: [
+      { name: "Custom Layout", slug: "custom-layout" },
+      { name: "Themed Gallery", slug: "themed-gallery" },
+      { name: "Family Gallery", slug: "family-gallery" },
+      { name: "Travel Gallery", slug: "travel-gallery" },
+      { name: "Pre-Designed Gallery", slug: "pre-designed-gallery" },
+    ],
+  },
+];
 
 const seed = async () => {
-    const payload = await getPayload({ config });
+  const payload = await getPayload({ config });
 
-    let adminAccount;
-    try {
-      adminAccount = await stripe.accounts.create({});
-    } catch (error) {
-      console.error('Failed to create Stripe account:', error);
-      throw new Error('Stripe account creation failed during seeding');
-    }
+  let adminAccount;
+  try {
+    adminAccount = await stripe.accounts.create({});
+  } catch (error) {
+    console.error("Failed to create Stripe account:", error);
+    throw new Error("Stripe account creation failed during seeding");
+  }
 
-    // Create admin tenant
-    const adminTenant = await payload.create({
-      collection: "tenants",
+  // Create admin tenant
+  const adminTenant = await payload.create({
+    collection: "tenants",
+    data: {
+      name: "admin",
+      slug: "admin",
+      stripeAccountId: adminAccount.id,
+      stripeDetailsSubmitted: false,
+    },
+  });
+
+  // Create admin user
+  await payload.create({
+    collection: "users",
+    data: {
+      email: "admin@demo.com",
+      password: "demo",
+      roles: ["super-admin"],
+      username: "admin",
+      tenants: [
+        {
+          tenant: adminTenant.id,
+        },
+      ],
+    },
+  });
+
+  for (const category of categories) {
+    const parentCategory = await payload.create({
+      collection: "categories",
       data: {
-        name: "admin",
-        slug: "admin",
-        stripeAccountId: adminAccount.id,
+        name: category.name,
+        slug: category.slug,
+        color: category.color,
+        parent: null,
       },
     });
-
-    // Create admin user
-    await payload.create({
-      collection:"users",
-      data:{
-        email: "admin@demo.com",
-        password: "demo",
-        roles: ["super-admin"],
-        username: "admin",
-        tenants: [
-          {
-            tenant: adminTenant.id,
-          },
-        ],
-      },
-    });
-
-    for (const category of categories) {
-        const parentCategory =  await payload.create({
-            collection: "categories",
-            data: {
-                name: category.name,
-                slug: category.slug,
-                color: category.color,
-                parent: null,
-            },
-        });
-            for (const subCategory of category.subcategories || []) {
-                await payload.create({
-                    collection: "categories",
-                    data: {
-                        name: subCategory.name,
-                        slug: subCategory.slug,
-                        parent: parentCategory.id,
+    for (const subCategory of category.subcategories || []) {
+      await payload.create({
+        collection: "categories",
+        data: {
+          name: subCategory.name,
+          slug: subCategory.slug,
+          parent: parentCategory.id,
         },
       });
     }
   }
-}
+};
 
 try {
   await seed();
-  console.log('Seeding compeleted successfully');
+  console.log("Seeding compeleted successfully");
   process.exit(0);
 } catch (error) {
-  console.log('Error during seeding:',error);
+  console.log("Error during seeding:", error);
   process.exit(1);
 }
