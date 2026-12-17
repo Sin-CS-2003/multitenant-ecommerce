@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 
+import { useFrameSlice } from "../../hooks/use-frame-slice";
+
 interface FrameVisualizerProps {
   imageSrc: string; // รูปสินค้า หรือรูปที่ลูกค้าอัปโหลด (blob:/data: ได้)
   frameColor?: string;
@@ -67,6 +69,9 @@ export const FrameVisualizer = ({
         : 0
       : matWidth;
 
+  // รูปกรอบแบบ "ภาพถ่ายกรอบทั้งอัน" → ใช้ border-image (9-slice) ให้ยืดตามสัดส่วนจริง
+  const slice = useFrameSlice(frameImageSrc);
+
   const isLocalFile = imageSrc.startsWith("blob:") || imageSrc.startsWith("data:");
 
   return (
@@ -74,17 +79,27 @@ export const FrameVisualizer = ({
       {/* Layer 1: กรอบ — ห่อภาพพอดี ไม่มีขนาดตายตัว */}
       <div
         className="relative max-w-full shadow-2xl transition-all duration-300 ease-in-out"
-        style={{
-          backgroundColor: frameColor,
-          ...(frameImageSrc
+        style={
+          slice
             ? {
-                backgroundImage: `url("${frameImageSrc}")`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
+                // border-image วาดกรอบรอบนอก ส่วนด้านในโปร่งใสให้เห็น Mat
+                borderStyle: "solid",
+                borderWidth: `${framePx}px`,
+                borderImage: `url("${slice.url}") ${slice.slice} / ${framePx}px / 0 stretch`,
               }
-            : {}),
-          padding: `${framePx}px`,
-        }}
+            : {
+                // fallback: ลายกรอบแบบแผ่นพื้นผิว หรือสีเรียบ
+                backgroundColor: frameColor,
+                ...(frameImageSrc
+                  ? {
+                      backgroundImage: `url("${frameImageSrc}")`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                    }
+                  : {}),
+                padding: `${framePx}px`,
+              }
+        }
       >
         {/* Layer 2: Mat — หนาเท่ากันทุกด้าน ห่อภาพพอดี */}
         <div
