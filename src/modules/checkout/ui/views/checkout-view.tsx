@@ -22,12 +22,13 @@ interface CheckoutViewProps {
 export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
     const router = useRouter();
     const [states, setStates] = useCheckoutStates();
-    const { productIds, removeProduct, clearCart} = useCart(tenantSlug);
+    const { items, removeLine, clearCart} = useCart(tenantSlug);
 
     const trpc = useTRPC();
     const queryClient = useQueryClient();
     const { data, error, isLoading } = useQuery(trpc.checkout.getProducts.queryOptions({
-        ids: productIds,
+        items,
+        tenantSlug,
     }));
 
     const purchase = useMutation(trpc.checkout.purchase.mutationOptions ({
@@ -67,6 +68,8 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
         if (error?.data?.code === "NOT_FOUND") {
             clearCart();
             toast.warning("Invalid product found, Cart cleared");
+        } else if (error?.data?.code === "BAD_REQUEST") {
+            toast.error(error.message);
         }
     }, [error, clearCart]);
 
@@ -94,17 +97,18 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
             <div className="grid grid-cols-1 lg:grid-cols-7 gap-4 lg:gap-16">
                 <div className="lg:col-span-4">
                     <div className="border rounded-md overflow-hidden bg-white">
-                        {data?.docs.map((product, index) => (
+                        {data?.lines.map((line, index) => (
                             <CheckoutItem
-                            key={product.id}
-                            isLast={index === data.docs.length - 1}
-                            imageUrl={product.image?.url}
-                            name={product.name}
-                            productUrl={`${generateTenantURL(product.tenant.slug)}/products/${product.id}`}
-                            tenantUrl={generateTenantURL(product.tenant.slug)}
-                            tenantName={product.tenant.name}
-                            price={product.price}
-                            onRemove={() => removeProduct(product.id)}
+                            key={line.lineId ?? line.product.id}
+                            isLast={index === data.lines.length - 1}
+                            imageUrl={line.product.image?.url}
+                            name={line.product.name}
+                            productUrl={`${generateTenantURL(line.product.tenant.slug)}/products/${line.product.id}`}
+                            tenantUrl={generateTenantURL(line.product.tenant.slug)}
+                            tenantName={line.product.tenant.name}
+                            price={line.unitPrice}
+                            details={line.summary}
+                            onRemove={() => line.lineId && removeLine(line.lineId)}
                             />
                         ))}
 
@@ -114,7 +118,7 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
                 <div className="lg:col-span-3">
                     <CheckoutSidebar
                         total={data?.totalPrice || 0}
-                        onPurchase={() => purchase.mutate({ tenantSlug, productIds })}
+                        onPurchase={() => purchase.mutate({ tenantSlug, items })}
                         isCanceled={states.cancal}
                         disabled={purchase.isPending}
                     />

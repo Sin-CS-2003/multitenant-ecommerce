@@ -11,6 +11,8 @@ interface CheckoutItemProps {
     tenantUrl: string
     tenantName:string
     price: number;
+    /** e.g. ["Frame: Gold teak", "Size: 16 × 20 in"] */
+    details?: string[];
     onRemove: () => void;
 }
 
@@ -22,6 +24,7 @@ export const CheckoutItem = ({
     tenantUrl,
     tenantName,
     price,
+    details,
     onRemove,
 }: CheckoutItemProps) => {
     return (
@@ -52,6 +55,13 @@ export const CheckoutItem = ({
                     <Link href={tenantUrl}>
                         <p className="font-medium underline">{tenantName}</p>
                     </Link>
+                    {details && details.length > 0 && (
+                        <ul className="mt-2 text-sm text-muted-foreground">
+                            {details.map((line) => (
+                                <li key={line}>{line}</li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
             </div>
             

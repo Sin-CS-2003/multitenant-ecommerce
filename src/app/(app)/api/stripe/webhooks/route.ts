@@ -4,9 +4,17 @@ import config from "@payload-config";
 import { NextResponse } from "next/server";
 
 import { stripe } from "@/lib/stripe";
-import { console } from "inspector";
 
-import { ExpandLineItem } from "@/modules/checkout/types";
+import { ExpandLineItem, OrderSelection } from "@/modules/checkout/types";
+
+const parseSelection = (raw?: string): OrderSelection => {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as OrderSelection;
+  } catch {
+    return {};
+  }
+};
 
 export async function POST(req: Request) {
   let event: Stripe.Event;
@@ -29,7 +37,7 @@ export async function POST(req: Request) {
     );
   }
 
-  console.log("✅Sucuess", event.id);
+  console.log("✅ Stripe event received", event.id);
 
   const permittedEvents: string[] = [
     "checkout.session.completed",
@@ -43,11 +51,22 @@ export async function POST(req: Request) {
 
     try {
       switch (event.type) {
-        case "checkout.session.completed":
+        case "checkout.session.completed": {
           data = event.data.object as Stripe.Checkout.Session;
 
           if (!data.metadata?.userId) {
             throw new Error("User ID is required");
+          }
+
+          // Stripe retries webhooks, so never create the same orders twice.
+          const existing = await payload.count({
+            collection: "orders",
+            where: { stripeCheckoutSessionId: { equals: data.id } },
+          });
+
+          if (existing.totalDocs > 0) {
+            console.log("↩️ Orders already created for session", data.id);
+            break;
           }
 
           const user = await payload.findByID({
@@ -58,6 +77,14 @@ export async function POST(req: Request) {
           if (!user) {
             throw new Error("User not found");
           }
+
+          const tenantResult = await payload.find({
+            collection: "tenants",
+            limit: 1,
+            pagination: false,
+            where: { stripeAccountId: { equals: event.account } },
+          });
+          const tenantId = tenantResult.docs[0]?.id;
 
           const expandedSession = await stripe.checkout.sessions.retrieve(
             data.id,
@@ -78,6 +105,21 @@ export async function POST(req: Request) {
 
           const lineItems = expandedSession.line_items.data as ExpandLineItem[];
 
+          const shippingDetails =
+            expandedSession.collected_information?.shipping_details;
+          const shipping = shippingDetails
+            ? {
+                recipientName: shippingDetails.name,
+                phone: expandedSession.customer_details?.phone ?? undefined,
+                line1: shippingDetails.address.line1 ?? undefined,
+                line2: shippingDetails.address.line2 ?? undefined,
+                city: shippingDetails.address.city ?? undefined,
+                state: shippingDetails.address.state ?? undefined,
+                postalCode: shippingDetails.address.postal_code ?? undefined,
+                country: shippingDetails.address.country ?? undefined,
+              }
+            : undefined;
+
           for (const item of lineItems) {
             await payload.create({
               collection: "orders",
@@ -86,11 +128,17 @@ export async function POST(req: Request) {
                 stripeAccountId: event.account,
                 user: user.id,
                 product: item.price.product.metadata.id,
+                tenant: tenantId,
                 name: item.price.product.name,
+                status: "paid",
+                unitPrice: (item.amount_total ?? 0) / 100,
+                selection: parseSelection(item.price.product.metadata.selection),
+                shipping,
               },
             });
           }
-        break;
+          break;
+        }
         case "account.updated":
           data = event.data.object as Stripe.Account;
 
@@ -111,7 +159,7 @@ export async function POST(req: Request) {
           throw new Error(`Unhandled event: ${event.type}`);
       }
     } catch (error) {
-      console.log(error);
+      console.error("❌ Webhook handler failed:", error);
       return NextResponse.json(
         { message: "Webhook handler failed" },
         { status: 500 }

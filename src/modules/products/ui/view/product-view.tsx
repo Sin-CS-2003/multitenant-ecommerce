@@ -5,11 +5,11 @@
 import Link from "next/link";
 import Image from "next/image";
 // (เพิ่ม/แก้ไข) import useEffect เพิ่มเข้ามา
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { CheckIcon, LinkIcon, StarIcon } from "lucide-react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 
 import { useTRPC } from "@/trpc/client";
@@ -19,6 +19,18 @@ import { StarRating } from "@/components/star-rating";
 import { formatCurrency, generateTenantURL } from "@/lib/utils";
 // (เพิ่ม) Import Product type
 import { Product } from "@/payload-types";
+import {
+  calculateLinePrice,
+  MAT_BORDER_INCHES,
+  PricingError,
+  SIZE_PRESETS,
+} from "@/modules/framing/pricing";
+
+import { FrameVisualizer } from "../components/frame-visualizer";
+import {
+  FramingCustomizer,
+  type CustomizerValue,
+} from "../components/framing-customizer";
 
 const CartButton = dynamic(
   () => import("../components/cart-button").then((mod) => mod.CartButton),
@@ -75,14 +87,79 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     allOptions[0] ?? baseOption
   );
   
-  // State เก็บราคาสุดท้ายที่คำนวณแล้ว
-  const [calculatedPrice, setCalculatedPrice] = useState<number>(productData.price);
+  // --- ตัวเลือกกรอบรูป (เฉพาะสินค้าที่เปิด customizable) ---
+  const customizable = Boolean(productData.customizable);
+  const { data: framing } = useQuery({
+    ...trpc.framing.getOptions.queryOptions(),
+    enabled: customizable,
+  });
+  const frames = useMemo(() => framing?.frames ?? [], [framing]);
+  const mats = useMemo(() => framing?.mats ?? [], [framing]);
 
-  // คำนวณราคาใหม่ทุกครั้งที่เปลี่ยนตัวเลือก
-  useEffect(() => {
-    const newPrice = productData.price + selectedOption.priceModifier;
-    setCalculatedPrice(newPrice);
-  }, [selectedOption, productData.price]);
+  const [custom, setCustom] = useState<CustomizerValue>({
+    frameId: null,
+    matId: null,
+    widthInches: SIZE_PRESETS[0].width,
+    heightInches: SIZE_PRESETS[0].height,
+  });
+
+  const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
+  const selectedMat = mats.find((m) => m.id === custom.matId) ?? null;
+
+  // ราคานี้ใช้แสดงผลเท่านั้น — ตอนชำระเงิน server จะคำนวณใหม่ด้วยสูตรเดียวกัน
+  const pricing = useMemo(() => {
+    try {
+      return {
+        breakdown: calculateLinePrice({
+          product: productData,
+          selection: {
+            optionName:
+              selectedOption.id === "standard-option" ? null : selectedOption.name,
+            frameId: custom.frameId,
+            matId: custom.matId,
+            widthInches: custom.widthInches,
+            heightInches: custom.heightInches,
+          },
+          frame: selectedFrame,
+          mat: selectedMat,
+        }),
+        error: null as string | null,
+      };
+    } catch (e) {
+      if (e instanceof PricingError) return { breakdown: null, error: e.message };
+      throw e;
+    }
+  }, [productData, selectedOption, custom, selectedFrame, selectedMat]);
+
+  // ราคาที่แสดง: ถ้าคำนวณไม่ได้ (ยังไม่เลือกกรอบ) ให้โชว์ราคาเริ่มต้น + ตัวเลือก
+  const calculatedPrice =
+    pricing.breakdown?.unitPrice ??
+    productData.price + selectedOption.priceModifier;
+
+  const hasRealOption = selectedOption.id !== "standard-option";
+  const configurable = customizable || (productData.options?.length ?? 0) > 0;
+
+  const cartSelection = {
+    optionName: hasRealOption ? selectedOption.name : null,
+    ...(customizable
+      ? {
+          frameId: custom.frameId,
+          matId: custom.matId,
+          widthInches: custom.widthInches,
+          heightInches: custom.heightInches,
+        }
+      : {}),
+  };
+
+  // px ต่อนิ้วสำหรับพรีวิว: ให้ขนาดจริงของกรอบ/Mat สัมพันธ์กับขนาดภาพ
+  const pxPerInch = 320 / Math.max(custom.widthInches || 8, 1);
+  const previewFramePx = Math.min(
+    Math.max((selectedFrame?.widthInches ?? 0.75) * pxPerInch, 6),
+    48
+  );
+  const previewMatPx = selectedMat
+    ? Math.min(Math.max(MAT_BORDER_INCHES * pxPerInch, 8), 70)
+    : 0;
 
   const handleOptionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedOptionName = e.target.value;
@@ -98,14 +175,36 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
       <div className="border rounded-sm bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-2">
         {/* --- LEFT: รูปภาพ (คงเดิม) --- */}
         <div className="relative border-b lg:border-b-0 lg:border-r aspect-square lg:aspect-auto">
-          <Image
-            src={data.image?.url || "/placeholder.png"}
-            alt={data.name}
-            width={0}
-            height={0}
-            sizes="100vw"
-            style={{ width: "100%", height: "auto" }}
-          />
+          {customizable ? (
+            <div className="p-4 lg:sticky lg:top-4">
+              <FrameVisualizer
+                imageSrc={data.image?.url || "/placeholder.png"}
+                frameImageSrc={
+                  selectedFrame && typeof selectedFrame.image === "object"
+                    ? selectedFrame.image?.url
+                    : null
+                }
+                matColor={selectedMat?.colorCode ?? "transparent"}
+                frameWidth={previewFramePx}
+                matWidth={previewMatPx}
+                aspectRatio={
+                  custom.widthInches > 0 && custom.heightInches > 0
+                    ? custom.widthInches / custom.heightInches
+                    : 4 / 3
+                }
+                alt={data.name}
+              />
+            </div>
+          ) : (
+            <Image
+              src={data.image?.url || "/placeholder.png"}
+              alt={data.name}
+              width={0}
+              height={0}
+              sizes="100vw"
+              style={{ width: "100%", height: "auto" }}
+            />
+          )}
         </div>
 
         {/* --- RIGHT: เนื้อหา --- */}
@@ -129,10 +228,14 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                 {/* Buttons */}
                 <div className="flex items-center gap-2">
                   <CartButton
-                    isPurchased={data.isPurchased}
+                    // สินค้าที่ปรับแต่งได้ซื้อซ้ำได้ (คนละแบบ/ขนาด) จึงไม่เปลี่ยนเป็น "View in Library"
+                    isPurchased={data.isPurchased && !customizable}
                     productId={productId}
                     tenantSlug={tenantSlug}
-                    // เราจะเพิ่ม props สำหรับส่งราคาและขนาดในขั้นตอนที่ 5
+                    configurable={configurable}
+                    selection={cartSelection}
+                    disabled={customizable && !!pricing.error}
+                    onAdded={() => toast.success("เพิ่มลงตะกร้าแล้ว")}
                   />
                   <Button
                     className="size-10"
@@ -219,6 +322,32 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
               </div>
             )}
             {/* --- (จบส่วนที่เพิ่ม) --- */}
+
+            {customizable && (
+              <>
+                <FramingCustomizer
+                  frames={frames}
+                  mats={mats}
+                  value={custom}
+                  onChange={setCustom}
+                />
+                {pricing.breakdown ? (
+                  <ul className="text-sm text-muted-foreground border rounded-md p-3 mt-2 space-y-1">
+                    <li className="flex justify-between"><span>ราคาสินค้า</span><span>{formatCurrency(pricing.breakdown.base)}</span></li>
+                    {pricing.breakdown.optionModifier !== 0 && (
+                      <li className="flex justify-between"><span>ตัวเลือก</span><span>{formatCurrency(pricing.breakdown.optionModifier)}</span></li>
+                    )}
+                    <li className="flex justify-between"><span>ค่ากรอบ</span><span>{formatCurrency(pricing.breakdown.frameCost)}</span></li>
+                    {pricing.breakdown.matCost > 0 && (
+                      <li className="flex justify-between"><span>ค่า Mat</span><span>{formatCurrency(pricing.breakdown.matCost)}</span></li>
+                    )}
+                    <li className="flex justify-between font-semibold text-black border-t pt-1"><span>รวม</span><span>{formatCurrency(pricing.breakdown.unitPrice)}</span></li>
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground mt-2">{pricing.error}</p>
+                )}
+              </>
+            )}
 
           </div>
 
