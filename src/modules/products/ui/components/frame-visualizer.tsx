@@ -1,31 +1,79 @@
+"use client";
+
 import Image from "next/image";
 
 interface FrameVisualizerProps {
-  imageSrc: string;          // รูปภาพสินค้า/รูปที่ลูกค้าอัปโหลด
-  frameColor?: string;       // สีกรอบ (ใช้เมื่อไม่มีรูปลายกรอบ)
-  frameImageSrc?: string | null; // รูปลายกรอบ (ถ้ามี จะใช้แทนสี)
-  matColor: string;          // สีกระดาษขอบ (เช่น white, #FDF5E6)
-  frameWidth: number;        // ความหนากรอบ (px)
-  matWidth: number;          // ความหนากระดาษขอบ (px)
-  aspectRatio?: number;      // กว้าง/สูง ของรูป (ค่าเริ่มต้น 4/3)
-  alt?: string;              // Alt text for the image
+  imageSrc: string; // รูปสินค้า หรือรูปที่ลูกค้าอัปโหลด (blob:/data: ได้)
+  frameColor?: string;
+  frameImageSrc?: string | null;
+  matColor: string;
+  /** สัดส่วน กว้าง/สูง ของภาพที่จะพิมพ์ (ใช้ความกว้าง/สูงที่ลูกค้าเลือก) */
+  aspectRatio?: number;
+  /** ขนาดจริงเป็นนิ้ว → พรีวิวคำนวณความหนากรอบ/Mat ให้สัมพันธ์กับภาพ */
+  artworkWidthInches?: number;
+  frameWidthInches?: number;
+  matWidthInches?: number; // ส่ง 0 ถ้าไม่มี Mat
+  /** ใช้เมื่อไม่ได้ส่งค่าเป็นนิ้ว (พฤติกรรมเดิม) */
+  frameWidth?: number;
+  matWidth?: number;
+  alt?: string;
 }
+
+const MAX_W = 380;
+const MAX_H = 460;
+
+const clamp = (n: number, min: number, max: number) =>
+  Math.min(Math.max(n, min), max);
 
 export const FrameVisualizer = ({
   imageSrc,
   frameColor = "#2b2b2b",
   frameImageSrc,
   matColor,
-  frameWidth,
-  matWidth,
   aspectRatio = 4 / 3,
+  artworkWidthInches,
+  frameWidthInches,
+  matWidthInches,
+  frameWidth = 12,
+  matWidth = 0,
   alt = "Framed image preview",
 }: FrameVisualizerProps) => {
+  const ratio =
+    Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 4 / 3;
+
+  // 1) ย่อภาพให้พอดีกล่อง MAX_W x MAX_H โดยคงสัดส่วนเดิม (รูปแนวตั้งไม่ล้น)
+  let imgW = MAX_W;
+  let imgH = imgW / ratio;
+  if (imgH > MAX_H) {
+    imgH = MAX_H;
+    imgW = imgH * ratio;
+  }
+
+  // 2) กรอบ/Mat หนาตามสัดส่วนนิ้วจริง เทียบกับความกว้างภาพที่แสดง
+  const pxPerInch =
+    artworkWidthInches && artworkWidthInches > 0
+      ? imgW / artworkWidthInches
+      : null;
+
+  const framePx =
+    pxPerInch !== null && frameWidthInches !== undefined
+      ? clamp(frameWidthInches * pxPerInch, 6, 48)
+      : frameWidth;
+
+  const matPx =
+    pxPerInch !== null && matWidthInches !== undefined
+      ? matWidthInches > 0
+        ? clamp(matWidthInches * pxPerInch, 8, 70)
+        : 0
+      : matWidth;
+
+  const isLocalFile = imageSrc.startsWith("blob:") || imageSrc.startsWith("data:");
+
   return (
     <div className="flex justify-center items-center p-4 bg-gray-100 rounded-lg">
-      {/* Layer 1: ตัวกรอบรูป (Frame) */}
+      {/* Layer 1: กรอบ — ห่อภาพพอดี ไม่มีขนาดตายตัว */}
       <div
-        className="relative shadow-2xl transition-all duration-300 ease-in-out max-w-full"
+        className="relative max-w-full shadow-2xl transition-all duration-300 ease-in-out"
         style={{
           backgroundColor: frameColor,
           ...(frameImageSrc
@@ -35,29 +83,29 @@ export const FrameVisualizer = ({
                 backgroundPosition: "center",
               }
             : {}),
-          padding: `${frameWidth}px`,
-          boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
+          padding: `${framePx}px`,
         }}
       >
-        {/* Layer 2: กระดาษขอบ (Mat Board) */}
+        {/* Layer 2: Mat — หนาเท่ากันทุกด้าน ห่อภาพพอดี */}
         <div
           className="relative transition-all duration-300 ease-in-out"
           style={{
-            backgroundColor: matColor,
-            padding: `${matWidth}px`,
-            boxShadow: "inset 0 0 10px rgba(0,0,0,0.2)",
+            backgroundColor: matPx > 0 ? matColor : "transparent",
+            padding: `${matPx}px`,
+            boxShadow: matPx > 0 ? "inset 0 0 10px rgba(0,0,0,0.2)" : undefined,
           }}
         >
-          {/* Layer 3: รูปภาพจริง (Image) */}
+          {/* Layer 3: รูปจริง — กล่องมีสัดส่วนเท่ากับขนาดที่เลือก */}
           <div
-            className="relative bg-gray-200 w-[260px] sm:w-[320px] lg:w-[380px]"
-            style={{ aspectRatio }}
+            className="relative bg-gray-200 overflow-hidden"
+            style={{ width: imgW, maxWidth: "100%", aspectRatio: ratio }}
           >
             <Image
               src={imageSrc}
               alt={alt}
               fill
               sizes="380px"
+              unoptimized={isLocalFile}
               className="object-cover"
             />
           </div>

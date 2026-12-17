@@ -5,7 +5,7 @@
 import Link from "next/link";
 import Image from "next/image";
 // (เพิ่ม/แก้ไข) import useEffect เพิ่มเข้ามา
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { CheckIcon, LinkIcon, StarIcon } from "lucide-react";
@@ -22,9 +22,12 @@ import { Product } from "@/payload-types";
 import {
   calculateLinePrice,
   MAT_BORDER_INCHES,
+  MAX_SIZE_INCHES,
+  MIN_SIZE_INCHES,
   PricingError,
   SIZE_PRESETS,
 } from "@/modules/framing/pricing";
+import { useImageRatio } from "../../hooks/use-image-ratio";
 
 import { FrameVisualizer } from "../components/frame-visualizer";
 import {
@@ -103,6 +106,57 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     heightInches: SIZE_PRESETS[0].height,
   });
 
+  // --- รูปของลูกค้า (พรีวิวในเครื่อง) + รักษาสัดส่วนตามรูป ---
+  const [userImageUrl, setUserImageUrl] = useState<string | null>(null);
+  const [keepRatio, setKeepRatio] = useState(true);
+  const userRatio = useImageRatio(userImageUrl);
+
+  useEffect(() => {
+    // คืนหน่วยความจำของ blob URL เมื่อเปลี่ยนรูป/ปิดหน้า
+    return () => {
+      if (userImageUrl) URL.revokeObjectURL(userImageUrl);
+    };
+  }, [userImageUrl]);
+
+  const snapInches = (n: number) =>
+    Math.min(Math.max(Math.round(n * 2) / 2, MIN_SIZE_INCHES), MAX_SIZE_INCHES);
+
+  // ได้สัดส่วนรูปแล้ว → ตั้งความสูงให้ตามความกว้าง (เช่น รูป 16:9 กว้าง 8 → สูง 4.5)
+  useEffect(() => {
+    if (!userRatio || !keepRatio) return;
+    setCustom((c) => {
+      const h = snapInches(c.widthInches / userRatio);
+      return h === c.heightInches ? c : { ...c, heightInches: h };
+    });
+  }, [userRatio, keepRatio]);
+
+  // แก้ความกว้าง/สูง/Preset → อีกด้านตามสัดส่วนรูปอัตโนมัติ
+  const handleCustomChange = (next: CustomizerValue) => {
+    if (userRatio && keepRatio) {
+      const widthChanged = next.widthInches !== custom.widthInches;
+      const heightChanged = next.heightInches !== custom.heightInches;
+      if (widthChanged) {
+        next = { ...next, heightInches: snapInches(next.widthInches / userRatio) };
+      } else if (heightChanged) {
+        next = { ...next, widthInches: snapInches(next.heightInches * userRatio) };
+      }
+    }
+    setCustom(next);
+  };
+
+  const handleUserFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
+      toast.error("รองรับเฉพาะ PNG, JPG, WebP");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("ไฟล์ต้องไม่เกิน 10 MB");
+      return;
+    }
+    setUserImageUrl(URL.createObjectURL(file));
+  };
+
   const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
   const selectedMat = mats.find((m) => m.id === custom.matId) ?? null;
 
@@ -151,16 +205,6 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
       : {}),
   };
 
-  // px ต่อนิ้วสำหรับพรีวิว: ให้ขนาดจริงของกรอบ/Mat สัมพันธ์กับขนาดภาพ
-  const pxPerInch = 320 / Math.max(custom.widthInches || 8, 1);
-  const previewFramePx = Math.min(
-    Math.max((selectedFrame?.widthInches ?? 0.75) * pxPerInch, 6),
-    48
-  );
-  const previewMatPx = selectedMat
-    ? Math.min(Math.max(MAT_BORDER_INCHES * pxPerInch, 8), 70)
-    : 0;
-
   const handleOptionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedOptionName = e.target.value;
     const option = allOptions.find(opt => opt.name === selectedOptionName);
@@ -178,20 +222,21 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           {customizable ? (
             <div className="p-4 lg:sticky lg:top-4">
               <FrameVisualizer
-                imageSrc={data.image?.url || "/placeholder.png"}
+                imageSrc={userImageUrl ?? data.image?.url ?? "/placeholder.png"}
                 frameImageSrc={
                   selectedFrame && typeof selectedFrame.image === "object"
                     ? selectedFrame.image?.url
                     : null
                 }
                 matColor={selectedMat?.colorCode ?? "transparent"}
-                frameWidth={previewFramePx}
-                matWidth={previewMatPx}
                 aspectRatio={
                   custom.widthInches > 0 && custom.heightInches > 0
                     ? custom.widthInches / custom.heightInches
                     : 4 / 3
                 }
+                artworkWidthInches={custom.widthInches || 8}
+                frameWidthInches={selectedFrame?.widthInches ?? 0.75}
+                matWidthInches={selectedMat ? MAT_BORDER_INCHES : 0}
                 alt={data.name}
               />
             </div>
@@ -325,11 +370,44 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
 
             {customizable && (
               <>
+                <section className="pt-4">
+                  <h3 className="text-sm font-medium mb-2">
+                    รูปของคุณ (ไม่บังคับ)
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleUserFile(e.target.files?.[0])}
+                      className="text-sm"
+                    />
+                    {userImageUrl && (
+                      <button
+                        type="button"
+                        className="text-sm underline"
+                        onClick={() => setUserImageUrl(null)}
+                      >
+                        ลบรูป
+                      </button>
+                    )}
+                  </div>
+                  {userImageUrl && (
+                    <label className="mt-3 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={keepRatio}
+                        onChange={(e) => setKeepRatio(e.target.checked)}
+                      />
+                      รักษาสัดส่วนตามรูปของฉัน
+                      {userRatio ? ` (${userRatio.toFixed(2)}:1)` : ""}
+                    </label>
+                  )}
+                </section>
                 <FramingCustomizer
                   frames={frames}
                   mats={mats}
                   value={custom}
-                  onChange={setCustom}
+                  onChange={handleCustomChange}
                 />
                 {pricing.breakdown ? (
                   <ul className="text-sm text-muted-foreground border rounded-md p-3 mt-2 space-y-1">
