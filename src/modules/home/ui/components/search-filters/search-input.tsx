@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BookmarkCheckIcon, ListFilterIcon, SearchIcon } from "lucide-react";
 
 import { useTRPC } from "@/trpc/client";
+import { useI18n } from "@/i18n/provider";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -20,6 +21,7 @@ export const SearchInput = ({
     disabled,
 
 }: Props) => {
+    const { t } = useI18n();
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     
     const trpc = useTRPC();
@@ -30,7 +32,7 @@ export const SearchInput = ({
             <CategoriesSidebar open={isSidebarOpen} onOpenChange={setIsSidebarOpen}/>
             <div className="relative w-full">
                 <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-neutral-500"/>
-                <Input className="pl-8" placeholder="Search products" disabled={disabled} />
+                <Input className="pl-8" placeholder={t("search.placeholder")} disabled={disabled} />
             </div>
             <Button
                 variant="elevated"
@@ -46,7 +48,7 @@ export const SearchInput = ({
                 >
                     <Link prefetch href="/library">
                         <BookmarkCheckIcon />
-                        Frame
+                        {t("search.library")}
                     </Link>
                 </Button>
             )}

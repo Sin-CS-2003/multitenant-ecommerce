@@ -3,6 +3,9 @@
 import * as React from "react"
 import * as LabelPrimitive from "@radix-ui/react-label"
 import { Slot } from "@radix-ui/react-slot"
+
+import { useI18n } from "@/i18n/provider"
+import { isMessageKey } from "@/i18n/dictionaries"
 import {
   Controller,
   FormProvider,
@@ -137,7 +140,10 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
 
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : props.children
+  const { t } = useI18n()
+  const raw = error ? String(error?.message ?? "") : null
+  // ข้อความ error ที่เป็น key ของพจนานุกรม (เช่น "review.ratingRequired") → แปลตามภาษา
+  const body = raw !== null ? (isMessageKey(raw) ? t(raw) : raw) : props.children
 
   if (!body) {
     return null

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/i18n/provider";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ const ProductFilter = ({ title, className, children}:ProductFilterProps) => {
 };
 
 export const ProductFilters = () => {
+    const { t } = useI18n();
     const [filters, setFilters] = useProductFilters();
 
     const hasAnyFilters = Object.entries(filters).some(([key, value]) => {
@@ -69,14 +71,14 @@ export const ProductFilters = () => {
     return (
         <div className=" border rounded-md bg-white">
             <div className="p-4 border-b flex items-center justify-between">
-                <p className="font-medium">Filters</p>
+                <p className="font-medium">{t("filters.title")}</p>
                 {hasAnyFilters && (
                 <button className="underline cursor-pointer" onClick={() => onClear()} type="button">
-                    Clear
+                    {t("filters.clear")}
                 </button>
                 )}
             </div>
-            <ProductFilter title="Price">
+            <ProductFilter title={t("filters.price")}>
                 <PriceFilter
                     minPrice={filters.minPrice}
                     maxPrice={filters.maxPrice}
@@ -84,7 +86,7 @@ export const ProductFilters = () => {
                     onMaxPriceChange={(value) => onChange("maxPrice", value)}
                 />
             </ProductFilter>
-            <ProductFilter title="Tags" className="border-b-0">
+            <ProductFilter title={t("filters.tags")} className="border-b-0">
                 <TagsFilter
                     value={filters.tags}
                     onChange={(value) => onChange("tags", value)}

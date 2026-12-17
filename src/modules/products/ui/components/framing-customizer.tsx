@@ -3,6 +3,7 @@
 import Image from "next/image";
 
 import { cn, formatCurrency } from "@/lib/utils";
+import { useI18n } from "@/i18n/provider";
 import type { Frame, Mat, Media } from "@/payload-types";
 import {
   MAX_SIZE_INCHES,
@@ -22,6 +23,8 @@ interface FramingCustomizerProps {
   mats: Mat[];
   value: CustomizerValue;
   onChange: (next: CustomizerValue) => void;
+  /** false = ซ่อนราคาต่อนิ้ว (สินค้าที่ผูกลายกรอบ ราคารวมในสินค้าแล้ว) */
+  showFramePrice?: boolean;
 }
 
 const mediaUrl = (m: string | Media | null | undefined) =>
@@ -37,7 +40,9 @@ export const FramingCustomizer = ({
   mats,
   value,
   onChange,
+  showFramePrice = true,
 }: FramingCustomizerProps) => {
+  const { t } = useI18n();
   const set = (patch: Partial<CustomizerValue>) =>
     onChange({ ...value, ...patch });
 
@@ -48,8 +53,8 @@ export const FramingCustomizer = ({
     <div className="flex flex-col gap-6 pt-4">
       {/* --- Frame --- */}
       <section>
-        <h3 className="text-sm font-medium mb-2">เลือกลายกรอบ (Frame)</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <h3 className="text-sm font-medium mb-2">{t("frame.title")}</h3>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {frames.map((frame) => {
             const selected = value.frameId === frame.id;
             const url = mediaUrl(frame.image);
@@ -64,21 +69,30 @@ export const FramingCustomizer = ({
                   selected ? "border-black ring-2 ring-black" : "hover:border-black"
                 )}
               >
-                <div className="relative h-14 w-full mb-2 overflow-hidden rounded bg-gray-100">
+                {/* object-contain → เห็นกรอบทั้งอัน (เดิม object-cover ตัดเหลือแค่ขอบซ้าย/ขวา) */}
+                <div className="relative aspect-square w-full mb-2 overflow-hidden rounded bg-gray-100">
                   {url && (
-                    <Image src={url} alt={frame.name} fill sizes="120px" className="object-cover" />
+                    <Image
+                      src={url}
+                      alt={frame.name}
+                      fill
+                      sizes="160px"
+                      className="object-contain p-1.5"
+                    />
                   )}
                 </div>
                 <p className="font-medium leading-tight">{frame.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatCurrency(frame.pricePerInch)}/นิ้ว
-                </p>
+                {showFramePrice && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("frame.perInch", { price: formatCurrency(frame.pricePerInch) })}
+                  </p>
+                )}
               </button>
             );
           })}
           {frames.length === 0 && (
             <p className="text-sm text-muted-foreground col-span-full">
-              ยังไม่มีลายกรอบให้เลือก
+              {t("frame.none")}
             </p>
           )}
         </div>
@@ -86,7 +100,7 @@ export const FramingCustomizer = ({
 
       {/* --- Mat --- */}
       <section>
-        <h3 className="text-sm font-medium mb-2">เลือกสีกระดาษขอบ (Mat)</h3>
+        <h3 className="text-sm font-medium mb-2">{t("mat.title")}</h3>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -97,7 +111,7 @@ export const FramingCustomizer = ({
               value.matId === null ? "border-black ring-2 ring-black" : "hover:border-black"
             )}
           >
-            ไม่มี Mat
+            {t("mat.none")}
           </button>
           {mats.map((mat) => {
             const selected = value.matId === mat.id;
@@ -130,7 +144,7 @@ export const FramingCustomizer = ({
 
       {/* --- Size --- */}
       <section>
-        <h3 className="text-sm font-medium mb-2">ขนาดภาพ (นิ้ว)</h3>
+        <h3 className="text-sm font-medium mb-2">{t("size.title")}</h3>
         <div className="flex flex-wrap gap-2 mb-3">
           {SIZE_PRESETS.map((preset) => {
             const selected =
@@ -155,7 +169,7 @@ export const FramingCustomizer = ({
         </div>
         <div className="flex items-center gap-3">
           <label className="text-sm">
-            กว้าง
+            {t("size.width")}
             <input
               type="number"
               inputMode="decimal"
@@ -170,7 +184,7 @@ export const FramingCustomizer = ({
           </label>
           <span aria-hidden>×</span>
           <label className="text-sm">
-            สูง
+            {t("size.height")}
             <input
               type="number"
               inputMode="decimal"
@@ -186,7 +200,7 @@ export const FramingCustomizer = ({
         </div>
         {(sizeInvalid(value.widthInches) || sizeInvalid(value.heightInches)) && (
           <p className="text-xs text-red-600 mt-1">
-            ขนาดต้องอยู่ระหว่าง {MIN_SIZE_INCHES}–{MAX_SIZE_INCHES} นิ้ว
+            {t("size.range", { min: MIN_SIZE_INCHES, max: MAX_SIZE_INCHES })}
           </p>
         )}
       </section>

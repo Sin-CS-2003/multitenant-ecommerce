@@ -6,6 +6,7 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 import { ScrollArea }  from "@/components/ui/scroll-area"; 
+import { useI18n } from "@/i18n/provider";
 
 interface NavbarItem {
     href: string;
@@ -23,6 +24,7 @@ export const NavbarSidebar = ({
     open,
     onOpenChange,  
 }: Props) => {
+    const { t } = useI18n();
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
@@ -31,7 +33,7 @@ export const NavbarSidebar = ({
             >
              <SheetHeader className="p-4 border-b">
                     <SheetTitle>
-                        Menu
+                        {t("nav.menu")}
                     </SheetTitle>
              </SheetHeader>
              <ScrollArea className="flex flex-col overflow-y h-full pb-2">
@@ -47,10 +49,10 @@ export const NavbarSidebar = ({
                     ))}
                     <div className="border-t">
                         <Link onClick={() => onOpenChange(false)} href="/sign-in" className="w-full text-left p-4 hover:bg-black hover:text-white flex items-center text-base font-medium">
-                            Log in
+                            {t("nav.login")}
                         </Link>
                          <Link onClick={() => onOpenChange(false)} href="/sign-up" className="w-full text-left p-4 hover:bg-black hover:text-white flex items-center text-base font-medium">
-                            Start selling
+                            {t("nav.startSelling")}
                         </Link>
                     </div>          
              </ScrollArea>

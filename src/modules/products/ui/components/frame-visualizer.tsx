@@ -1,11 +1,16 @@
 "use client";
 
 import Image from "next/image";
+import { ImageIcon } from "lucide-react";
+
+import { useI18n } from "@/i18n/provider";
 
 import { useFrameSlice } from "../../hooks/use-frame-slice";
 
 interface FrameVisualizerProps {
-  imageSrc: string; // รูปสินค้า หรือรูปที่ลูกค้าอัปโหลด (blob:/data: ได้)
+  /** รูปที่ลูกค้าอัปโหลด (blob:/data: ได้) — ไม่ส่งมาจะแสดงช่องว่างให้อัปโหลด
+   *  (ไม่ใช้รูปสินค้า เพราะรูปสินค้ามักเป็นรูปกรอบอยู่แล้ว → กลายเป็นกรอบซ้อนกรอบ) */
+  imageSrc?: string | null;
   frameColor?: string;
   frameImageSrc?: string | null;
   matColor: string;
@@ -40,6 +45,7 @@ export const FrameVisualizer = ({
   matWidth = 0,
   alt = "Framed image preview",
 }: FrameVisualizerProps) => {
+  const { t } = useI18n();
   const ratio =
     Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 4 / 3;
 
@@ -72,7 +78,8 @@ export const FrameVisualizer = ({
   // รูปกรอบแบบ "ภาพถ่ายกรอบทั้งอัน" → ใช้ border-image (9-slice) ให้ยืดตามสัดส่วนจริง
   const slice = useFrameSlice(frameImageSrc);
 
-  const isLocalFile = imageSrc.startsWith("blob:") || imageSrc.startsWith("data:");
+  const isLocalFile =
+    !!imageSrc && (imageSrc.startsWith("blob:") || imageSrc.startsWith("data:"));
 
   return (
     <div className="flex justify-center items-center p-4 bg-gray-100 rounded-lg">
@@ -115,14 +122,21 @@ export const FrameVisualizer = ({
             className="relative bg-gray-200 overflow-hidden"
             style={{ width: imgW, maxWidth: "100%", aspectRatio: ratio }}
           >
-            <Image
-              src={imageSrc}
-              alt={alt}
-              fill
-              sizes="380px"
-              unoptimized={isLocalFile}
-              className="object-cover"
-            />
+            {imageSrc ? (
+              <Image
+                src={imageSrc}
+                alt={alt}
+                fill
+                sizes="380px"
+                unoptimized={isLocalFile}
+                className="object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white text-gray-400 text-sm text-center p-2">
+                <ImageIcon className="size-8" />
+                <span>{t("upload.placeholder")}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

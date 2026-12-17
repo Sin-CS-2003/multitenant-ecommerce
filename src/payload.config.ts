@@ -50,7 +50,11 @@ export default buildConfig({
 
     Frames,
     Mats,
-  ],
+  ].map((collection) => ({
+    ...collection,
+    // ซ่อนแท็บ "API" ในหน้าแก้ไขเอกสารของทุก collection
+    admin: { ...collection.admin, hideAPIURL: true },
+  })),
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || (() => { throw new Error("PAYLOAD_SECRET not found") })(),
   typescript: {

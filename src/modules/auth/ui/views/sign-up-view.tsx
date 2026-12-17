@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import {
     Form,
     FormControl,
@@ -33,6 +35,7 @@ const poppins = Poppins ({
 });
 
 export const SignUpView = () => {
+    const { t } = useI18n();
 
     const router = useRouter();
 
@@ -79,6 +82,8 @@ export const SignUpView = () => {
                                     funroad
                                 </span>
                             </Link>
+                            <div className="flex items-center gap-2">
+                            <LanguageSwitcher />
                             <Button
                                 asChild
                                 variant="ghost"
@@ -86,25 +91,26 @@ export const SignUpView = () => {
                                 className="text-base border-none underline"
                             >
                                 <Link prefetch href="/sign-in">
-                                    Sign in
+                                    {t("auth.signIn")}
                                 </Link>
                             </Button>
+                            </div>
                         </div>
                         <h1 className="text-4xl font-medium">
-                            Joinover 1,000 createors earning many on Funroad.
+                            {t("auth.joinHeadline")}
                         </h1>
                         <FormField
                             name= "username"
                             render= {({ field }) => (
                                 <FormItem>
-                                    <FormLabel className="text-base">Username</FormLabel>
+                                    <FormLabel className="text-base">{t("auth.username")}</FormLabel>
                                     <FormControl>
                                         <Input {...field}/>
                                     </FormControl>
                                     <FormDescription
                                     className={cn("hidden", true && "block")}
                                     >
-                                        Your store will availble at&nbsp;
+                                        {t("auth.storeUrl")}&nbsp;
                                         {/* TODO: Use proper method to generate preview url*/}
                                         <strong>{username}</strong>.shop.com
                                     </FormDescription>
@@ -116,7 +122,7 @@ export const SignUpView = () => {
                             name= "email"
                             render= {({ field }) => (
                                 <FormItem>
-                                    <FormLabel className="text-base">Email</FormLabel>
+                                    <FormLabel className="text-base">{t("auth.email")}</FormLabel>
                                     <FormControl>
                                         <Input {...field}/>
                                     </FormControl>
@@ -129,7 +135,7 @@ export const SignUpView = () => {
                             name= "password"
                             render= {({ field }) => (
                                 <FormItem>
-                                    <FormLabel className="text-base">Password</FormLabel>
+                                    <FormLabel className="text-base">{t("auth.password")}</FormLabel>
                                     <FormControl>
                                         <Input {...field} type="password" />
                                     </FormControl>
@@ -145,7 +151,7 @@ export const SignUpView = () => {
                             variant="elevated"
                             className="bg-black text-white hover:bg-pink-400 hover:text-primary"
                         >
-                            Create account
+                            {t("auth.createAccount")}
                         </Button>
                     </form>
                 </Form>

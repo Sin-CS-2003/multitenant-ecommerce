@@ -4,6 +4,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/trpc/client";
 import { DEFAULT_LIMIT } from "@/constants";
 import { Checkbox } from "@/components/ui/checkbox"
+import { cn } from "@/lib/utils";
 
 interface TagsFilterProps {
     value?:string[] | null;
@@ -36,6 +37,10 @@ export const TagsFilter =  ({ value, onChange }: TagsFilterProps) => {
         }
     };
 
+    const allTags = data?.pages.flatMap((page) => page.docs) ?? [];
+    const colorTags = allTags.filter((tag) => tag.colorCode);
+    const plainTags = allTags.filter((tag) => !tag.colorCode);
+
     return(
         <div className="flex flex-col gap-y-2">
             {isLoading ? (
@@ -43,10 +48,36 @@ export const TagsFilter =  ({ value, onChange }: TagsFilterProps) => {
                     <LoaderIcon className="size-4 animate-spin"/>
                 </div>
             ) : (
-                data?.pages.map((page) =>
-                    page.docs.map((tag) =>(
+                <>
+                    {/* แท็กที่มีรหัสสี → แสดงแค่วงกลมสี ไม่แสดงชื่อ (ชื่ออยู่ใน tooltip / screen reader) */}
+                    {colorTags.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                            {colorTags.map((tag) => {
+                                const selected = !!value?.includes(tag.name);
+                                return (
+                                    <button
+                                        key={tag.id}
+                                        type="button"
+                                        title={tag.name}
+                                        aria-label={tag.name}
+                                        aria-pressed={selected}
+                                        onClick={() => onClick(tag.name)}
+                                        className={cn(
+                                            "size-8 rounded-full border transition cursor-pointer",
+                                            selected
+                                                ? "ring-2 ring-black ring-offset-2"
+                                                : "hover:ring-2 hover:ring-black/30 hover:ring-offset-2"
+                                        )}
+                                        style={{ backgroundColor: tag.colorCode! }}
+                                    />
+                                );
+                            })}
+                        </div>
+                    )}
+                    {/* แท็กที่ยังไม่ใส่สี → แสดงแบบเดิม (ชื่อ + ช่องติ๊ก) ไม่งั้นจะเลือกไม่ได้ */}
+                    {plainTags.map((tag) => (
                         <div
-                            key ={tag.id}
+                            key={tag.id}
                             className="flex items-center justify-between cursor-pointer"
                             onClick={() => onClick(tag.name)}
                         >
@@ -56,8 +87,8 @@ export const TagsFilter =  ({ value, onChange }: TagsFilterProps) => {
                                 onCheckedChange={() => onClick(tag.name)}
                             />
                         </div>
-                    ))
-                )
+                    ))}
+                </>
             )}
             {hasNextPage && (
                 <button

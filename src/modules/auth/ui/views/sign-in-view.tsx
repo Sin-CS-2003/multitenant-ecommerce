@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 //import { useTRPC } from "@/trpc/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import {
     Form,
     FormControl,
@@ -33,6 +35,7 @@ const poppins = Poppins ({
 });
 
 export const SignInView = () => {
+    const { t } = useI18n();
     const router = useRouter();
 
 
@@ -75,6 +78,8 @@ export const SignInView = () => {
                                     funroad
                                 </span>
                             </Link>
+                            <div className="flex items-center gap-2">
+                            <LanguageSwitcher />
                             <Button
                                 asChild
                                 variant="ghost"
@@ -82,18 +87,19 @@ export const SignInView = () => {
                                 className="text-base border-none underline"
                             >
                                 <Link prefetch href="/sign-up">
-                                    Sign up
+                                    {t("auth.signUp")}
                                 </Link>
                             </Button>
+                            </div>
                         </div>
                         <h1 className="text-4xl font-medium">
-                            Welcome back to Funroad.
+                            {t("auth.welcomeBack")}
                         </h1>
                         <FormField
                             name= "email"
                             render= {({ field }) => (
                                 <FormItem>
-                                    <FormLabel className="text-base">Email</FormLabel>
+                                    <FormLabel className="text-base">{t("auth.email")}</FormLabel>
                                     <FormControl>
                                         <Input {...field}/>
                                     </FormControl>
@@ -106,7 +112,7 @@ export const SignInView = () => {
                             name= "password"
                             render= {({ field }) => (
                                 <FormItem>
-                                    <FormLabel className="text-base">Password</FormLabel>
+                                    <FormLabel className="text-base">{t("auth.password")}</FormLabel>
                                     <FormControl>
                                         <Input {...field} type="password" />
                                     </FormControl>
@@ -122,7 +128,7 @@ export const SignInView = () => {
                             variant="elevated"
                             className="bg-black text-white hover:bg-pink-400 hover:text-primary"
                         >
-                            Log in
+                            {t("auth.login")}
                         </Button>
                     </form>
                 </Form>

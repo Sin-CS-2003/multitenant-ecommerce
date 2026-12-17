@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 import { cn, formatCurrency } from "@/lib/utils";
+import { useI18n } from "@/i18n/provider";
 
 interface CheckoutItemProps {
     isLast?: boolean;
@@ -27,6 +28,7 @@ export const CheckoutItem = ({
     details,
     onRemove,
 }: CheckoutItemProps) => {
+    const { t } = useI18n();
     return (
         <div 
             className={cn(
@@ -70,7 +72,7 @@ export const CheckoutItem = ({
                     {formatCurrency(price)}
                 </p>
                 <button className="underline font-medium cursor-pointer" onClick={onRemove} type="button">
-                    Remove
+                    {t("checkout.remove")}
                 </button>
             </div>
         </div>

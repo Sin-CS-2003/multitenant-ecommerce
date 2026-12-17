@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "@/i18n/provider";
 import { useRouter } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ export const CategoriesSidebar = ({
     onOpenChange,
 
 }: Props) => {
+    const { t } = useI18n();
     const trpc = useTRPC();
     const { data } = useQuery(trpc.categories.getMany.queryOptions());
 
@@ -83,7 +85,7 @@ export const CategoriesSidebar = ({
             >
                 <SheetHeader className="p-4 border-b">
                     <SheetTitle>
-                        Categories
+                        {t("categories.title")}
                     </SheetTitle>
                 </SheetHeader>
                 <ScrollArea className="flex flex-col overflow-y-auto h-full pb-2">
@@ -93,7 +95,7 @@ export const CategoriesSidebar = ({
                          className="w-full text-left p-4 hover:bg-black hover:text-white flex items-center text-base font-medium cursor-pointer"//Error code here "cursor-pointer"
                         >
                             <ChevronLeftIcon className="size-4 mr-2"/>
-                            Back
+                            {t("common.back")}
                         </button>
                     )}
                     {currentCategories.map((category) => (

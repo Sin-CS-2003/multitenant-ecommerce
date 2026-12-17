@@ -30,7 +30,15 @@ export const Tenants: CollectionConfig = {
         access: {
             update: ({ req }) => isSuperAdmin(req.user),
         },
-        admin: 
+        hooks: {
+            // URL/subdomain เป็นตัวพิมพ์เล็กเสมอ และการค้นหา slug แบบ equals แยกตัวพิมพ์
+            // → เก็บเป็นตัวพิมพ์เล็ก ไม่งั้น "Central" จะหาด้วย "central" ไม่เจอ
+            beforeValidate: [
+                ({ value }) =>
+                    typeof value === "string" ? value.trim().toLowerCase() : value,
+            ],
+        },
+        admin:
         {
             description:"This is the subdomain of the store (e.g. [slug].Central Art.com)",
         },

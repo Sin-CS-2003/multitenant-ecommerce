@@ -43,7 +43,7 @@ export async function prepareFrameSlice(src: string): Promise<FrameSlice | null>
 
   // getImageData โยน error ถ้า canvas ถูก taint (CORS) → ผู้เรียกจะ fallback เอง
   const { data } = ctx.getImageData(0, 0, w, h);
-  const alphaAt = (x: number, y: number) => data[(y * w + x) * 4 + 3];
+  const alphaAt = (x: number, y: number) => data[(y * w + x) * 4 + 3] ?? 0;
 
   // 1) กรอบล้อมรอบส่วนที่ไม่โปร่งใส
   let minX = w, minY = h, maxX = -1, maxY = -1;

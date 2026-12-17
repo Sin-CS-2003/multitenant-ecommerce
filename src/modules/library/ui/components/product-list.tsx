@@ -1,6 +1,7 @@
 "use client"
 
 import { InboxIcon } from "lucide-react";
+import { useI18n } from "@/i18n/provider";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "@/trpc/client"
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ProductCard, ProductCardSkeleton } from "./product-card";
 
 export const ProductList = () => {
+    const { t } = useI18n();
     const trpc = useTRPC();
     const { 
         data, 
@@ -31,7 +33,7 @@ export const ProductList = () => {
         return (
             <div className="border border-black border-dashed flex items-center justify-center p-8 flex-col gap-y-4 bg-white w-full rounded-lg">
                 <InboxIcon />
-                <p className="text-base font-medium">No products found</p>
+                <p className="text-base font-medium">{t("common.noProducts")}</p>
             </div>
         )
     }
@@ -47,6 +49,7 @@ export const ProductList = () => {
                     imageUrl={product.image?.url}
                     tenantSlug={product.tenant?.slug}
                     tenantImageUrl={product.tenant?.image?.url}
+                    tenantVerified={!!product.tenant?.stripeDetailsSubmitted}
                     reviewRating={product.reviewRating}
                     reviewCount={product.reviewCount}
                 />
@@ -60,7 +63,7 @@ export const ProductList = () => {
                     className="font-medium disabled:opacity-50 text-base bg-white"
                     variant="elevated"
                 >
-                    Load more
+                    {t("common.loadMore")}
                 </Button>
             )}
         </div>

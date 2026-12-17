@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { VerifiedBadge } from "@/components/verified-badge";
+import { useI18n } from "@/i18n/provider";
 import { StarIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -14,6 +16,7 @@ interface ProductCardProps {
     imageUrl?: string | null;
     tenantSlug: string;
     tenantImageUrl?: string | null;
+    tenantVerified?: boolean;
     reviewRating: number;
     reviewCount: number;
     price: number;
@@ -25,11 +28,13 @@ export const ProductCard = ({
     imageUrl,
     tenantSlug,
     tenantImageUrl,
+    tenantVerified,
     reviewRating, 
     reviewCount,
     price
 }: ProductCardProps ) => {
     const rounter = useRouter();
+    const { t } = useI18n();
 
     const handleUserClick = (e: React.MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
@@ -62,6 +67,7 @@ export const ProductCard = ({
                          />    
                         )}
                         <p className="text-sm underline font-medium">{tenantSlug}</p>
+                        {tenantVerified && <VerifiedBadge size={14} label={t("product.verifiedStore")} />}
                     </div>
                     {reviewCount > 0 && (
                     <div className="flex items-center gap-1">

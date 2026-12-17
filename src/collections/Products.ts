@@ -34,7 +34,8 @@ export const Products: CollectionConfig = {
       type: 'number',
       required: true,
       admin: {
-        description: 'Price in THB (This is the base price)', // Description in English
+        description:
+          'Price in THB. ถ้าติ๊ก Customizable frame: ราคานี้คือ "ราคาต่อตารางนิ้ว" แล้วคูณด้วย กว้าง × สูง ที่ลูกค้าเลือก (ใส่ทศนิยมได้ เช่น 1.5)',
       },
     },
 
@@ -77,6 +78,18 @@ export const Products: CollectionConfig = {
       admin: {
         description:
           'If checked, customers choose a frame, mat and size on the product page. The base price above is added to the frame/mat cost, and shipping address is collected at checkout.',
+      },
+    },
+    {
+      name: 'frame',
+      label: 'Frame used (ลายกรอบของสินค้านี้)',
+      type: 'relationship',
+      relationTo: 'frames',
+      hasMany: false,
+      admin: {
+        condition: (data) => Boolean(data?.customizable),
+        description:
+          'ถ้าเลือก: หน้าสินค้าจะแสดงเฉพาะลายกรอบนี้ (เลือกให้อัตโนมัติ) และราคาคือราคาสินค้าด้านบน ไม่คิดค่ากรอบต่อนิ้ว · ถ้าเว้นว่าง: ลูกค้าเลือกได้ทุกลาย และคิดค่ากรอบตามราคาต่อนิ้ว',
       },
     },
 

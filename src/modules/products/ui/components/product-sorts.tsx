@@ -1,11 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 
 import { useProductFilters } from "../../hooks/use-product-filters"
 
 export const ProductSort = () => {
+    const { t } = useI18n();
     const [filters, setFilters] = useProductFilters();
 
     return (
@@ -20,7 +22,7 @@ export const ProductSort = () => {
                 variant="secondary"
                 onClick={() => setFilters({ sort: "curated" })}
             >
-                Curated
+                {t("sort.curated")}
             </Button>
             <Button
                 size="sm"
@@ -32,7 +34,7 @@ export const ProductSort = () => {
                 variant="secondary"
                 onClick={() => setFilters({ sort: "trending" })}
             >
-                Trending
+                {t("sort.trending")}
             </Button>
                         <Button
                 size="sm"
@@ -44,7 +46,7 @@ export const ProductSort = () => {
                 variant="secondary"
                 onClick={() => setFilters({ sort: "hot_and_new" })}
             >
-                Hot & New
+                {t("sort.hotAndNew")}
             </Button>
         </div>
     );
