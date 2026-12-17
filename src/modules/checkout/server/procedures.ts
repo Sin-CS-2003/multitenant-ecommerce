@@ -12,7 +12,9 @@ import {
 } from "@/trpc/init";
 
 import { CheckoutMetadata, ProductMetadata } from "../types";
-import { PLATFORM_FEE_PERCENTAGE } from "@/constants";
+import { cartLineSchema } from "../schemas";
+import { priceCartLines } from "./price-lines";
+import { PLATFORM_FEE_PERCENTAGE, SHIPPING_COUNTRIES } from "@/constants";
 import { generateTenantURL } from "@/lib/utils";
 
 export const checkoutRouter = createTRPCRouter({
@@ -62,41 +64,11 @@ export const checkoutRouter = createTRPCRouter({
   purchase: protectedProcedure
     .input(
       z.object({
-        productIds: z.array(z.string()).min(1),
+        items: z.array(cartLineSchema).min(1).max(50),
         tenantSlug: z.string().min(1),
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const products = await ctx.db.find({
-        collection: "products",
-        depth: 2,
-        where: {
-          and: [
-            {
-              id: {
-                in: input.productIds,
-              },
-            },
-            {
-              "tenant.slug": {
-                equals: input.tenantSlug,
-              },
-            },
-            {
-              isArchived: {
-                not_equals: true,
-              },
-            },
-          ],
-        },
-      });
-      if (products.totalDocs !== input.productIds.length) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Products not found",
-        });
-      }
-
       const tenantsData = await ctx.db.find({
         collection: "tenants",
         limit: 1,
@@ -124,31 +96,41 @@ export const checkoutRouter = createTRPCRouter({
         });
       }
 
+      // Prices are always recomputed here from the database.
+      const lines = await priceCartLines(ctx.db, input.items, input.tenantSlug);
+
       const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
-        products.docs.map((product) => ({
+        lines.map((line) => ({
           quantity: 1,
           price_data: {
-            unit_amount: product.price * 100, // Stripe handles prices in cents
+            unit_amount: Math.round(line.unitPrice * 100), // Stripe handles prices in satang
             currency: "thb",
             product_data: {
-              name: product.name,
+              name: line.product.name,
+              ...(line.summary.length
+                ? { description: line.summary.join(" · ") }
+                : {}),
               metadata: {
                 stripeAccountId: tenant.stripeAccountId,
-                id: product.id,
-                name: product.name,
-                price: product.price,
+                id: line.product.id,
+                name: line.product.name,
+                price: line.unitPrice,
+                selection: JSON.stringify(line.selection),
               } as ProductMetadata,
             },
           },
         }));
 
-      const totalAmount = products.docs.reduce(
-        (acc, item) => acc + item.price * 100,
+      const totalAmount = lines.reduce(
+        (acc, line) => acc + Math.round(line.unitPrice * 100),
         0
       );
       const platformFeeAmount = Math.round(
         totalAmount * (PLATFORM_FEE_PERCENTAGE / 100)
       );
+
+      // Customised frames are physical goods, so we need somewhere to send them.
+      const needsShipping = lines.some((line) => line.product.customizable);
 
       const domain = generateTenantURL(input.tenantSlug);
 
@@ -162,6 +144,14 @@ export const checkoutRouter = createTRPCRouter({
           invoice_creation: {
             enabled: true,
           },
+          ...(needsShipping
+            ? {
+                shipping_address_collection: {
+                  allowed_countries: [...SHIPPING_COUNTRIES],
+                },
+                phone_number_collection: { enabled: true },
+              }
+            : {}),
           metadata: {
             userId: ctx.session.user.id,
           } as CheckoutMetadata,
@@ -187,48 +177,29 @@ export const checkoutRouter = createTRPCRouter({
   getProducts: baseProcedure
     .input(
       z.object({
-        ids: z.array(z.string()),
+        items: z.array(cartLineSchema).max(50),
+        tenantSlug: z.string().min(1).optional(),
       })
     )
     .query(async ({ ctx, input }) => {
-      const data = await ctx.db.find({
-        collection: "products",
-        depth: 2, // Populate "categories", "image", "tenant" & "tenant.image"
-        where: {
-          and: [
-            {
-              id: {
-                in: input.ids,
-              },
-            },
-            {
-              isArchived: {
-                not_equals: true,
-              },
-            },
-          ],
-        },
-      });
-
-      if (data.totalDocs !== input.ids.length) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Products not found",
-        });
+      if (input.items.length === 0) {
+        return { totalDocs: 0, totalPrice: 0, lines: [] };
       }
 
-      const totalPrice = data.docs.reduce((acc, product) => {
-        const price = Number(product.price);
-        return acc + (isNaN(price) ? 0 : price);
-      }, 0);
+      const priced = await priceCartLines(ctx.db, input.items, input.tenantSlug);
 
       return {
-        ...data,
-        totalPrice: totalPrice,
-        docs: data.docs.map((doc) => ({
-          ...doc,
-          image: doc.image as Media | null,
-          tenant: doc.tenant as Tenant & { image: Media | null },
+        totalDocs: priced.length,
+        totalPrice: priced.reduce((acc, line) => acc + line.unitPrice, 0),
+        lines: priced.map((line) => ({
+          lineId: line.lineId,
+          unitPrice: line.unitPrice,
+          summary: line.summary,
+          product: {
+            ...line.product,
+            image: line.product.image as Media | null,
+            tenant: line.product.tenant as Tenant & { image: Media | null },
+          },
         })),
       };
     }),

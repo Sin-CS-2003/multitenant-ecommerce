@@ -1,48 +1,56 @@
 import { useCallback } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { useCartStore } from "../store/use-card-store";
+import type { CartLineInput } from "../schemas";
+import { useCartStore, type CartLine } from "../store/use-card-store";
+
+const EMPTY: CartLine[] = [];
 
 export const useCart = (tenantSlug: string) => {
-    const addProduct = useCartStore((state) => state.addProduct);
+    const addItem = useCartStore((state) => state.addItem);
+    const removeLine = useCartStore((state) => state.removeLine);
     const removeProduct = useCartStore((state) => state.removeProduct);
     const clearCart = useCartStore((state) => state.clearCart);
     const clearAllCarts = useCartStore((state) => state.clearAllCarts);
 
-    const productIds = useCartStore(useShallow((state) => state.tenantCarts[tenantSlug]?.productIds || []));
+    const items = useCartStore(
+        useShallow((state) => state.tenantCarts[tenantSlug]?.items ?? EMPTY)
+    );
 
-    const toggleProduct = useCallback(( productId:string ) => {
-        if (productIds.includes(productId)) {
+    const isProductInCart = useCallback((productId: string) => {
+        return items.some((line) => line.productId === productId);
+    }, [items]);
+
+    /** Plain products: add if missing, remove if present. */
+    const toggleProduct = useCallback((productId: string) => {
+        if (items.some((line) => line.productId === productId)) {
             removeProduct(tenantSlug, productId);
         } else {
-            addProduct(tenantSlug, productId);
+            addItem(tenantSlug, { productId });
         }
-    }, [addProduct, removeProduct, productIds, tenantSlug]);
+    }, [items, addItem, removeProduct, tenantSlug]);
 
-    const isProductInCart = useCallback(( productId: string) => {
-        return productIds.includes(productId);
-    }, [productIds]);
+    /** Customised products: every configuration is its own line. */
+    const addLine = useCallback((item: CartLineInput) => {
+        addItem(tenantSlug, item);
+    }, [addItem, tenantSlug]);
+
+    const removeCartLine = useCallback((lineId: string) => {
+        removeLine(tenantSlug, lineId);
+    }, [removeLine, tenantSlug]);
 
     const clearTenantCart = useCallback(() => {
         clearCart(tenantSlug);
     }, [tenantSlug, clearCart]);
 
-    const handleAddProduct = useCallback(( productId: string) => {
-        addProduct(tenantSlug, productId);
-    }, [addProduct, tenantSlug]);
-
-    const handleRemoveProduct = useCallback(( productId: string) => {
-        removeProduct(tenantSlug, productId);
-    }, [removeProduct, tenantSlug]);
-
     return {
-        productIds,
-        addProduct: handleAddProduct,
-        removeProduct: handleRemoveProduct,
+        items,
+        addLine,
+        removeLine: removeCartLine,
         clearCart: clearTenantCart,
         clearAllCarts,
         toggleProduct,
         isProductInCart,
-        totalItems: productIds.length,
+        totalItems: items.length,
     };
 };

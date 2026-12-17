@@ -5,6 +5,16 @@ export type ProductMetadata = {
     id: string;
     name: string;
     price: number;
+    /** JSON string of the customer's choices (frame, mat, size, option). */
+    selection?: string;
+};
+
+export type OrderSelection = {
+    optionName?: string;
+    frameName?: string;
+    matName?: string;
+    widthInches?: number;
+    heightInches?: number;
 };
 
 export type CheckoutMetadata = {

@@ -272,6 +272,10 @@ export interface Product {
         id?: string | null;
       }[]
     | null;
+  /**
+   * If checked, customers choose a frame, mat and size on the product page. The base price above is added to the frame/mat cost, and shipping address is collected at checkout.
+   */
+  customizable?: boolean | null;
   category?: (string | null) | Category;
   tags?: (string | Tag)[] | null;
   image?: (string | null) | Media;
@@ -326,6 +330,36 @@ export interface Order {
   name: string;
   user: string | User;
   product: string | Product;
+  /**
+   * Store that received this order
+   */
+  tenant?: (string | null) | Tenant;
+  status: 'paid' | 'in-production' | 'shipped' | 'delivered' | 'cancelled';
+  /**
+   * Courier tracking number
+   */
+  trackingNumber?: string | null;
+  /**
+   * Price charged for this item (THB)
+   */
+  unitPrice?: number | null;
+  selection?: {
+    optionName?: string | null;
+    frameName?: string | null;
+    matName?: string | null;
+    widthInches?: number | null;
+    heightInches?: number | null;
+  };
+  shipping?: {
+    recipientName?: string | null;
+    phone?: string | null;
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postalCode?: string | null;
+    country?: string | null;
+  };
   /**
    * Stripe checkout session associated with the order
    */
@@ -565,6 +599,7 @@ export interface ProductsSelect<T extends boolean = true> {
         priceModifier?: T;
         id?: T;
       };
+  customizable?: T;
   category?: T;
   tags?: T;
   image?: T;
@@ -607,6 +642,31 @@ export interface OrdersSelect<T extends boolean = true> {
   name?: T;
   user?: T;
   product?: T;
+  tenant?: T;
+  status?: T;
+  trackingNumber?: T;
+  unitPrice?: T;
+  selection?:
+    | T
+    | {
+        optionName?: T;
+        frameName?: T;
+        matName?: T;
+        widthInches?: T;
+        heightInches?: T;
+      };
+  shipping?:
+    | T
+    | {
+        recipientName?: T;
+        phone?: T;
+        line1?: T;
+        line2?: T;
+        city?: T;
+        state?: T;
+        postalCode?: T;
+        country?: T;
+      };
   stripeCheckoutSessionId?: T;
   stripeAccountId?: T;
   updatedAt?: T;

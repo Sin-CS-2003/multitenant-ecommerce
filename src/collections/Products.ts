@@ -70,6 +70,17 @@ export const Products: CollectionConfig = {
     // --- (END OF THE NEW SECTION) ---
 
     {
+      name: 'customizable',
+      label: 'Customizable frame',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description:
+          'If checked, customers choose a frame, mat and size on the product page. The base price above is added to the frame/mat cost, and shipping address is collected at checkout.',
+      },
+    },
+
+    {
       name: 'category',
       type: 'relationship',
       relationTo: 'categories',
