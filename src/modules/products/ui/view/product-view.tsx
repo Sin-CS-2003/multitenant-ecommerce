@@ -39,6 +39,7 @@ import {
   SIZE_PRESETS,
 } from "@/modules/framing/pricing";
 import { useImageRatio } from "../../hooks/use-image-ratio";
+import { DEFAULT_CROP, MAX_ZOOM, MIN_ZOOM, type Crop } from "../../lib/crop";
 
 import { FrameVisualizer } from "../components/frame-visualizer";
 import {
@@ -131,6 +132,8 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const [userImageUrl, setUserImageUrl] = useState<string | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
+  // ปรับละเอียดหลังครอป: ลากรูปในกรอบ + ซูม
+  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [keepRatio, setKeepRatio] = useState(true);
   const userRatio = useImageRatio(userImageUrl);
@@ -192,6 +195,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     if (pendingImageUrl) setOriginalImageUrl(pendingImageUrl);
     setPendingImageUrl(null);
     setUserImageUrl(url);
+    setCrop(DEFAULT_CROP); // รูปใหม่ → เริ่มกึ่งกลางใหม่
     if (size) {
       setCustom((c) => ({ ...c, widthInches: size.width, heightInches: size.height }));
     }
@@ -211,6 +215,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
   const removeUserImage = () => {
     setUserImageUrl(null);
     setOriginalImageUrl(null);
+    setCrop(DEFAULT_CROP);
   };
 
   const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
@@ -279,6 +284,8 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
             <div className="p-4 lg:sticky lg:top-4">
               <FrameVisualizer
                 imageSrc={userImageUrl}
+                crop={crop}
+                onCropChange={userImageUrl ? setCrop : undefined}
                 frameImageSrc={
                   selectedFrame && typeof selectedFrame.image === "object"
                     ? selectedFrame.image?.url
@@ -486,6 +493,37 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                       </span>
                     )}
                   </div>
+                  {userImageUrl && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                      <label className="flex items-center gap-2">
+                        {t("upload.zoom")}
+                        <input
+                          type="range"
+                          min={MIN_ZOOM}
+                          max={MAX_ZOOM}
+                          step={0.05}
+                          value={crop.zoom}
+                          onChange={(e) =>
+                            setCrop((c) => ({ ...c, zoom: Number(e.target.value) }))
+                          }
+                          aria-label={t("upload.zoom")}
+                        />
+                        <span className="w-10 tabular-nums">
+                          {crop.zoom.toFixed(2)}×
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setCrop(DEFAULT_CROP)}
+                      >
+                        {t("upload.resetPosition")}
+                      </button>
+                      <p className="w-full text-xs text-muted-foreground">
+                        {t("upload.dragHint")}
+                      </p>
+                    </div>
+                  )}
                   {userImageUrl && (
                     <label className="mt-3 flex items-center gap-2 text-sm">
                       <input
