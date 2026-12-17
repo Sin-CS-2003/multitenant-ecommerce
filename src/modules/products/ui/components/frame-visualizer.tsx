@@ -1,8 +1,10 @@
 "use client";
 
-import Image from "next/image";
+import { useRef } from "react";
 
 import { useFrameSlice } from "../../hooks/use-frame-slice";
+import { useImageRatio } from "../../hooks/use-image-ratio";
+import { cropLayout, DEFAULT_CROP, panCrop, type Crop } from "../../lib/crop";
 
 interface FrameVisualizerProps {
   imageSrc: string; // รูปสินค้า หรือรูปที่ลูกค้าอัปโหลด (blob:/data: ได้)
@@ -19,6 +21,10 @@ interface FrameVisualizerProps {
   frameWidth?: number;
   matWidth?: number;
   alt?: string;
+  /** ตำแหน่ง/ซูมของรูปในช่อง (ค่าเริ่มต้น = กึ่งกลาง พอดีช่อง) */
+  crop?: Crop;
+  /** ส่งมาเมื่ออนุญาตให้ลูกค้าลากรูปเพื่อเลื่อน (ไม่ส่ง = ดูอย่างเดียว) */
+  onCropChange?: (next: Crop) => void;
 }
 
 const MAX_W = 380;
@@ -39,6 +45,8 @@ export const FrameVisualizer = ({
   frameWidth = 12,
   matWidth = 0,
   alt = "Framed image preview",
+  crop = DEFAULT_CROP,
+  onCropChange,
 }: FrameVisualizerProps) => {
   const ratio =
     Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 4 / 3;
@@ -72,7 +80,12 @@ export const FrameVisualizer = ({
   // รูปกรอบแบบ "ภาพถ่ายกรอบทั้งอัน" → ใช้ border-image (9-slice) ให้ยืดตามสัดส่วนจริง
   const slice = useFrameSlice(frameImageSrc);
 
-  const isLocalFile = imageSrc.startsWith("blob:") || imageSrc.startsWith("data:");
+  // --- Crop: เลื่อน/ซูมรูปภายในช่อง ---
+  const imageRatio = useImageRatio(imageSrc);
+  const layout = cropLayout(ratio, imageRatio, crop);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const editable = Boolean(onCropChange);
 
   return (
     <div className="flex justify-center items-center p-4 bg-gray-100 rounded-lg">
@@ -110,18 +123,54 @@ export const FrameVisualizer = ({
             boxShadow: matPx > 0 ? "inset 0 0 10px rgba(0,0,0,0.2)" : undefined,
           }}
         >
-          {/* Layer 3: รูปจริง — กล่องมีสัดส่วนเท่ากับขนาดที่เลือก */}
+          {/* Layer 3: รูปจริง — กล่องมีสัดส่วนเท่ากับขนาดที่เลือก, รูปถูก crop ตาม crop */}
           <div
-            className="relative bg-gray-200 overflow-hidden"
-            style={{ width: imgW, maxWidth: "100%", aspectRatio: ratio }}
+            ref={boxRef}
+            className="relative bg-gray-200 overflow-hidden select-none"
+            style={{
+              width: imgW,
+              maxWidth: "100%",
+              aspectRatio: ratio,
+              cursor: editable ? "grab" : undefined,
+              touchAction: editable ? "none" : undefined,
+            }}
+            onPointerDown={(e) => {
+              if (!editable) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={(e) => {
+              if (!editable || !drag.current || !boxRef.current) return;
+              const rect = boxRef.current.getBoundingClientRect();
+              onCropChange?.(
+                panCrop(
+                  crop,
+                  e.clientX - drag.current.x,
+                  e.clientY - drag.current.y,
+                  rect.width,
+                  rect.height,
+                  layout
+                )
+              );
+              drag.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerUp={() => (drag.current = null)}
+            onPointerCancel={() => (drag.current = null)}
           >
-            <Image
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src={imageSrc}
               alt={alt}
-              fill
-              sizes="380px"
-              unoptimized={isLocalFile}
-              className="object-cover"
+              draggable={false}
+              className="absolute max-w-none"
+              style={{
+                width: `${layout.width}%`,
+                height: `${layout.height}%`,
+                left: `${layout.left}%`,
+                top: `${layout.top}%`,
+                // ยังไม่รู้สัดส่วนรูป → ใช้ cover ไปก่อน
+                objectFit: imageRatio ? "fill" : "cover",
+              }}
             />
           </div>
         </div>

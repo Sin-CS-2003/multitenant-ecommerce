@@ -28,6 +28,12 @@ import {
   SIZE_PRESETS,
 } from "@/modules/framing/pricing";
 import { useImageRatio } from "../../hooks/use-image-ratio";
+import {
+  DEFAULT_CROP,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  type Crop,
+} from "../../lib/crop";
 
 import { FrameVisualizer } from "../components/frame-visualizer";
 import {
@@ -109,6 +115,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
   // --- รูปของลูกค้า (พรีวิวในเครื่อง) + รักษาสัดส่วนตามรูป ---
   const [userImageUrl, setUserImageUrl] = useState<string | null>(null);
   const [keepRatio, setKeepRatio] = useState(true);
+  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const userRatio = useImageRatio(userImageUrl);
 
   useEffect(() => {
@@ -154,6 +161,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
       toast.error("ไฟล์ต้องไม่เกิน 10 MB");
       return;
     }
+    setCrop(DEFAULT_CROP); // รูปใหม่ → เริ่ม crop กึ่งกลางใหม่
     setUserImageUrl(URL.createObjectURL(file));
   };
 
@@ -237,6 +245,8 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                 artworkWidthInches={custom.widthInches || 8}
                 frameWidthInches={selectedFrame?.widthInches ?? 0.75}
                 matWidthInches={selectedMat ? MAT_BORDER_INCHES : 0}
+                crop={crop}
+                onCropChange={userImageUrl ? setCrop : undefined}
                 alt={data.name}
               />
             </div>
@@ -385,12 +395,46 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                       <button
                         type="button"
                         className="text-sm underline"
-                        onClick={() => setUserImageUrl(null)}
+                        onClick={() => {
+                          setUserImageUrl(null);
+                          setCrop(DEFAULT_CROP);
+                        }}
                       >
                         ลบรูป
                       </button>
                     )}
                   </div>
+                  {userImageUrl && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                      <label className="flex items-center gap-2">
+                        ซูม
+                        <input
+                          type="range"
+                          min={MIN_ZOOM}
+                          max={MAX_ZOOM}
+                          step={0.05}
+                          value={crop.zoom}
+                          onChange={(e) =>
+                            setCrop((c) => ({ ...c, zoom: Number(e.target.value) }))
+                          }
+                          aria-label="ซูมรูป"
+                        />
+                        <span className="w-10 tabular-nums">
+                          {crop.zoom.toFixed(2)}×
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setCrop(DEFAULT_CROP)}
+                      >
+                        รีเซ็ตตำแหน่ง
+                      </button>
+                      <p className="w-full text-xs text-muted-foreground">
+                        ลากรูปในกรอบเพื่อเลื่อนตำแหน่งที่ต้องการตัด
+                      </p>
+                    </div>
+                  )}
                   {userImageUrl && (
                     <label className="mt-3 flex items-center gap-2 text-sm">
                       <input
