@@ -17,7 +17,7 @@
     "@next/third-parties": "^16.0.3",
     "@payloadcms/db-mongodb": "^3.52.0",
     "@payloadcms/next": "^3.64.0",
-    "@payloadcms/payload-cloud": "^3.52.0",
+    "@payloadcms/payload-cloud": "^3.97.0",
     "@payloadcms/plugin-multi-tenant": "3.52.0",
     "@payloadcms/richtext-lexical": "^3.64.0",
     "@payloadcms/ui": "^3.64.0",
