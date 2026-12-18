@@ -4,7 +4,7 @@ import { headers as getHeaders} from "next/headers";
 import { stripe } from "@/lib/stripe";
 import { baseProcedure, createTRPCRouter } from "@/trpc/init";
 
-import { generateAuthCookie } from "../utils";
+import { clearAuthCookie, generateAuthCookie } from "../utils";
 import { loginSchema, registerSchema } from "../schemas";
 
 
@@ -16,6 +16,10 @@ export const authRouter= createTRPCRouter ({
         const session = await ctx.db.auth({ headers });
 
         return session;
+    }),
+    logout: baseProcedure.mutation(async ({ ctx }) => {
+        await clearAuthCookie(ctx.db.config.cookiePrefix);
+        return { success: true };
     }),
     register: baseProcedure
         .input(registerSchema)

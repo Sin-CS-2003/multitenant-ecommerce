@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import {
@@ -77,9 +78,22 @@ export const SignUpView = () => {
                         className="flex flex-col gap-8 p-4 lg:p-16"
                     >
                         <div className="flex items-center justify-between mb-8">
-                            <Link href="/">
-                                <span className={cn("text-2xl font-semibold", poppins.className)}>
-                                    funroad
+                            <Link
+                                href="/"
+                                aria-label={t("auth.backToStore")}
+                                title={t("auth.backToStore")}
+                                className="group flex items-center gap-3"
+                            >
+                                <span className="inline-flex size-10 items-center justify-center rounded-full border-2 border-black bg-white transition-all group-hover:bg-pink-400 group-hover:-translate-x-1 group-hover:shadow-[3px_3px_0_0_rgba(0,0,0,1)]">
+                                    <ArrowLeftIcon className="size-5" />
+                                </span>
+                                <span className="flex flex-col leading-tight">
+                                    <span className={cn("text-2xl font-semibold", poppins.className)}>
+                                        Central Art
+                                    </span>
+                                    <span className="text-xs text-muted-foreground group-hover:text-black">
+                                        {t("auth.backToStore")}
+                                    </span>
                                 </span>
                             </Link>
                             <div className="flex items-center gap-2">

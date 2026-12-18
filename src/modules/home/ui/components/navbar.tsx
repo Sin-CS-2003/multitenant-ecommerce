@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { UserMenu } from "@/components/user-menu";
 import { useI18n } from "@/i18n/provider";
 
 import { NavbarSidebar } from "./navbar-sidebar";
@@ -94,22 +95,18 @@ export const Navbar = () => {
           ))} 
         </div>
         
-        <div className="hidden lg:flex items-center px-4">
-          <LanguageSwitcher />
-        </div>
+        {/* ปุ่มเปลี่ยนภาษา + Log in หรือ โปรไฟล์ (มี Dashboard อยู่ในเมนู) อยู่กลุ่มเดียวกันทางขวา */}
+        <div className="hidden lg:flex self-stretch items-center">
+        <LanguageSwitcher className="mx-4" />
         {session.data?.user ? (
-        <div className= "hidden lg:flex">
-            <Button
-              asChild
-              className="border-l  border-t-0 border-b-0 border-r-0 px-12 h-full rounded-none bg-black hover:bg-pink-400 hover:text-black transition-colors text-lg"
-            >
-              <Link href="/admin">
-                {t("nav.dashboard")}
-              </Link>
-            </Button>
+        <div className= "flex h-full">
+            <UserMenu
+              username={session.data.user.username}
+              email={session.data.user.email}
+            />
           </div>
         ) : (
-        <div className= "hidden lg:flex">
+        <div className= "flex h-full">
             <Button
               asChild
               variant="secondary"
@@ -129,6 +126,7 @@ export const Navbar = () => {
             </Button>
           </div>
         )}
+        </div>
           <div className="flex lg:hidden items-center justify-center gap-2 pr-2">
             <LanguageSwitcher />
             <Button

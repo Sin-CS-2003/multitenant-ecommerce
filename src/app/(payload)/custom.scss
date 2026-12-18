@@ -1,0 +1,158 @@
+// ธีม Dashboard ให้เข้ากับหน้าเว็บ Central Art
+// พื้นครีม #F4F4F0 · ดำ #000 · ชมพู #F472B6 (pink-400) · ฟอนต์ DM Sans · ขอบดำ + เงาทึบ
+// ทั้งหมดใช้เฉพาะโหมดสว่าง (data-theme="light") — โหมดมืดใช้สีเดิมของ Payload ไม่งั้นตัวอักษรสีอ่อนจะจมหายในพื้นครีม
+// (เขียนนอก @layer จึงทับสไตล์เริ่มต้นของ Payload ที่อยู่ใน @layer payload-default)
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+
+$cream: #f4f4f0;
+$pink: #f472b6;
+$pink-soft: #fbcfe8;
+$ink: #000;
+$brutal-shadow: 4px 4px 0 0 $ink;
+
+html[data-theme="light"] {
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --theme-bg: #{$cream};
+  --theme-text: #{$ink};
+  --theme-input-bg: #fff;
+  --theme-border-color: #{$ink};
+  --theme-success-500: #{$pink};
+  --style-radius-s: 6px;
+  --style-radius-m: 8px;
+  --accessibility-outline: 2px solid #{$pink};
+}
+
+html[data-theme="light"] {
+
+  body {
+    background: $cream;
+  }
+
+  /* ---------- เมนูด้านซ้าย ---------- */
+  .nav {
+    background: #fff;
+    border-right: 2px solid $ink !important;
+  }
+  .nav__link {
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+  a.nav__link:hover,
+  a.nav__link:focus-visible {
+    background: $pink-soft;
+    text-decoration: none;
+  }
+  .nav__link:has(.nav__link-indicator) {
+    background: $pink;
+    color: $ink;
+    padding-left: 8px;
+  }
+  .nav__link-indicator {
+    display: none !important;
+  }
+
+  /* ---------- แถบบน ---------- */
+  .app-header {
+    background: #fff;
+    border-bottom: 2px solid $ink;
+  }
+
+  /* ---------- ปุ่ม ---------- */
+  .btn--style-primary {
+    --bg-color: #{$ink};
+    --color: #fff;
+    --hover-bg: #{$pink};
+    --hover-color: #{$ink};
+    border: 2px solid $ink;
+    transition: all 0.15s;
+
+    &:not(.btn--disabled):hover {
+      box-shadow: $brutal-shadow;
+      transform: translate(-2px, -2px);
+    }
+  }
+  .btn--style-secondary {
+    --color: #{$ink};
+    --bg-color: #fff;
+    --box-shadow: inset 0 0 0 2px #{$ink};
+    --hover-color: #{$ink};
+    --hover-bg: #{$pink-soft};
+    --hover-box-shadow: inset 0 0 0 2px #{$ink};
+  }
+
+  /* ---------- การ์ดในหน้า Dashboard ---------- */
+  .card {
+    background: #fff;
+    border: 2px solid $ink;
+    transition: all 0.15s;
+  }
+  .card:hover,
+  .card:focus-within {
+    background: #fff;
+    box-shadow: $brutal-shadow;
+    transform: translate(-2px, -2px);
+  }
+
+  /* ---------- ช่องกรอกข้อมูล ---------- */
+  .field-type input,
+  .field-type textarea,
+  .react-select .rs__control,
+  .search-filter__input {
+    border-color: $ink !important;
+    border-width: 1.5px !important;
+    background: #fff;
+  }
+  .field-type input:focus,
+  .field-type textarea:focus,
+  .react-select .rs__control--is-focused {
+    box-shadow: 0 0 0 2px $pink !important;
+  }
+
+  /* ---------- ตาราง ---------- */
+  .table table {
+    background: #fff;
+    border: 2px solid $ink;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .table thead th {
+    background: $cream;
+    color: $ink;
+  }
+  .table tbody tr:hover td {
+    background: $pink-soft;
+  }
+
+  /* ---------- หน้า Login ---------- */
+  .template-minimal {
+    background: $cream;
+  }
+  .template-minimal__wrap {
+    background: #fff;
+    border: 2px solid $ink;
+    border-radius: 10px;
+    box-shadow: $brutal-shadow;
+    padding: 32px;
+  }
+
+  /* ---------- ลิงก์ / ตัวเลือก ---------- */
+  a {
+    text-decoration-color: $pink;
+  }
+  .pill {
+    border: 1.5px solid $ink;
+  }
+  .checkbox-input__input input:checked + .checkbox-input__icon,
+  .checkbox-input--checked .checkbox-input__icon {
+    background: $pink !important;
+    border-color: $ink !important;
+  }
+}
+
+/* ไอคอน CA ใน breadcrumb: Payload จำกัดช่องไว้ 18px ทำให้วงกลมถูกตัด → ให้ช่องขยายตามไอคอน */
+.step-nav__home {
+  width: auto !important;
+  height: auto !important;
+  display: inline-flex;
+  align-items: center;
+}
