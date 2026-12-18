@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toast } from "sonner";
+import { useI18n } from "@/i18n/provider";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,13 +25,15 @@ interface Props {
   initialData?: ReviewsGetOneOutput;
 }
 
+// ข้อความ error ใช้ key แล้วแปลตอนแสดง (schema อยู่นอก component จึงเรียก t() ไม่ได้)
 const formSchema = z.object({
-  rating: z.number().min(1, { message: "Rating is required" }).max(5),
-  description: z.string().min(1, { message: "Description is required" }),
+  rating: z.number().min(1, { message: "review.ratingRequired" }).max(5),
+  description: z.string().min(1, { message: "review.descriptionRequired" }),
 });
 
 export const ReviewForm = ({ productId, initialData }: Props) => {
   const [isPreview, setIsPreview] = useState(!!initialData);
+  const { t } = useI18n();
 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -96,7 +99,7 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
         onSubmit={form.handleSubmit(onSubmit)}
       >
         <p className="font-medium">
-          {isPreview ? "Your rating:" : "Liked it? Give it a rating"}
+          {isPreview ? t("review.yourRating") : t("review.prompt")}
         </p>
         <FormField
           control={form.control}
@@ -121,7 +124,7 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
             <FormItem>
               <FormControl>
                 <Textarea
-                  placeholder="Want to leave a written review?"
+                  placeholder={t("review.placeholder")}
                   disabled={isPreview}
                   {...field}
                 />
@@ -138,7 +141,7 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
             size="lg"
             className="bg-black text-white hover:bg-pink-400 hover:text-primary w-fit"
           >
-            {initialData ? "Update review" : "Post review"}
+            {initialData ? t("review.update") : t("review.post")}
           </Button>
         )}
       </form>
@@ -150,7 +153,7 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
           variant="elevated"
           className="w-fit mt-4"
         >
-          Edit
+          {t("review.edit")}
         </Button>
       )}
     </Form>
@@ -158,11 +161,12 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
 };
 
 export const ReviewFormSkeleton = () => {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-y-4">
-      <p className="font-medium">Liked it? Give it a rating</p>
+      <p className="font-medium">{t("review.prompt")}</p>
       <StarPicker disabled />
-      <Textarea placeholder="Want to leave a written review?" disabled />
+      <Textarea placeholder={t("review.placeholder")} disabled />
       <Button
         variant="elevated"
         disabled
@@ -170,7 +174,7 @@ export const ReviewFormSkeleton = () => {
         size="lg"
         className="bg-black text-white hover:bg-pink-400 hover:text-primary w-fit"
       >
-        Post review
+        {t("review.post")}
       </Button>
     </div>
   );

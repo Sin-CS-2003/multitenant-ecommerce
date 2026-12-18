@@ -29,11 +29,22 @@ const dirname = path.dirname(filename);
 export default buildConfig({
   admin: {
     user: Users.slug,
+    // ใช้โหมดสว่างตลอด ให้สีเข้ากับหน้าเว็บ (ธีมอยู่ใน app/(payload)/custom.scss)
+    theme: "light",
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    // ชื่อบนแท็บเบราว์เซอร์ เช่น "Login - Central Art"
+    meta: {
+      titleSuffix: "- Central Art",
+    },
     components: {
+      graphics: {
+        Logo: "@/components/admin-logo#AdminLogo",
+        Icon: "@/components/admin-logo#AdminIcon",
+      },
       beforeNavLinks: [
+        "@/components/back-to-store#BackToStore",
         "@/components/stripe-verify#StripeVerify",
       ],
     },
@@ -50,7 +61,11 @@ export default buildConfig({
 
     Frames,
     Mats,
-  ],
+  ].map((collection) => ({
+    ...collection,
+    // ซ่อนแท็บ "API" ในหน้าแก้ไขเอกสารของทุก collection
+    admin: { ...collection.admin, hideAPIURL: true },
+  })),
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || (() => { throw new Error("PAYLOAD_SECRET not found") })(),
   typescript: {

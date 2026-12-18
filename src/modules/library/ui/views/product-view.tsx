@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/provider";
+
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeftIcon } from "lucide-react";
@@ -17,6 +19,7 @@ interface Props {
 
 export const ProductView = ({ productId }: Props) => {
   const trpc = useTRPC();
+  const { t } = useI18n();
   const { data } = useSuspenseQuery(
     trpc.library.getOne.queryOptions({
       productId,
@@ -28,7 +31,7 @@ export const ProductView = ({ productId }: Props) => {
       <nav className="p-4 bg-[#F4F4F0] w-full border-b">
         <Link prefetch href="/" className="flex items-center gap-2">
           <ArrowLeftIcon className="size-4" />
-          <span className="text font-medium">Back to Library</span>
+          <span className="text font-medium">{t("library.back")}</span>
         </Link>
       </nav>
       <header className="bg-[#F4F4F0] py-8 border-b">
@@ -51,7 +54,7 @@ export const ProductView = ({ productId }: Props) => {
               <RichText data={data.content} />
             ) : (
               <p className="font-medium italic text-muted-foreground">
-                No special content
+                {t("library.noContent")}
               </p>
             )}
           </div>
@@ -62,12 +65,13 @@ export const ProductView = ({ productId }: Props) => {
 };
 
 export const ProductViewSkeleton = () => {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-white">
       <nav className="p-4 bg-[#F4F4F0] w-full border-b">
         <div className="flex items-center gap-2">
           <ArrowLeftIcon className="size-4" />
-          <span className="text font-medium">Back to Library</span>
+          <span className="text font-medium">{t("library.back")}</span>
         </div>
       </nav>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { useI18n } from "@/i18n/provider";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { InboxIcon, LoaderIcon  } from "lucide-react";
@@ -20,6 +21,7 @@ interface CheckoutViewProps {
 }
 
 export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
+    const { t } = useI18n();
     const router = useRouter();
     const [states, setStates] = useCheckoutStates();
     const { items, removeLine, clearCart} = useCart(tenantSlug);
@@ -67,11 +69,11 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
     useEffect(() => {
         if (error?.data?.code === "NOT_FOUND") {
             clearCart();
-            toast.warning("Invalid product found, Cart cleared");
+            toast.warning(t("checkout.invalidCleared"));
         } else if (error?.data?.code === "BAD_REQUEST") {
             toast.error(error.message);
         }
-    }, [error, clearCart]);
+    }, [error, clearCart, t]);
 
     if (isLoading) {
     return (
@@ -85,9 +87,11 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
 
     if(data?.totalDocs === 0) {
     return (
-        <div className="border border-black border-dashed flex items-center justify-center p-8 flex-col gap-y-4 bg-white w-full rounded-lg">
-            <InboxIcon />
-            <p className="text-base font-medium">No products found</p>
+        <div className="lg:pt-16 pt-4 px-4 lg:px-12">
+            <div className="border border-black border-dashed flex items-center justify-center p-8 flex-col gap-y-4 bg-white w-full rounded-lg">
+                <InboxIcon />
+                <p className="text-base font-medium">{t("common.noProducts")}</p>
+            </div>
         </div>
         );
     }

@@ -22,6 +22,24 @@ export const Tags: CollectionConfig = {
       unique: true,
     },
     {
+      name: "colorCode",
+      type: "text",
+      label: "รหัสสี Hex ของกรอบ (เช่น #5C3A21 น้ำตาลไม้, #000000 ดำ)",
+      admin: {
+        description:
+          "ใส่สีตามโทนของกรอบในแท็กนี้ จะแสดงเป็นวงกลมสีหน้าชื่อแท็กในตัวกรอง Tags (เว้นว่างได้)",
+      },
+      validate: (value: string | null | undefined) =>
+        !value || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim())
+          ? true
+          : "รหัสสีต้องเป็น Hex เช่น #5C3A21 หรือ #000",
+      hooks: {
+        beforeValidate: [
+          ({ value }) => (typeof value === "string" ? value.trim() || null : value),
+        ],
+      },
+    },
+    {
         name: "products",
         type: "relationship",
         relationTo: "products",

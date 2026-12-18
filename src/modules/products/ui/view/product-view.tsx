@@ -5,10 +5,17 @@
 import Link from "next/link";
 import Image from "next/image";
 // (เพิ่ม/แก้ไข) import useEffect เพิ่มเข้ามา
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
-import { CheckIcon, LinkIcon, StarIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CropIcon,
+  LinkIcon,
+  StarIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 
@@ -16,21 +23,30 @@ import { useTRPC } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { StarRating } from "@/components/star-rating";
+import { VerifiedBadge } from "@/components/verified-badge";
+import { useI18n } from "@/i18n/provider";
+import { pricingErrorKey } from "@/i18n/dictionaries";
 import { formatCurrency, generateTenantURL } from "@/lib/utils";
 // (เพิ่ม) Import Product type
 import { Product } from "@/payload-types";
 import {
   calculateLinePrice,
+  linkedFrameId,
   MAT_BORDER_INCHES,
+  MAX_SIZE_INCHES,
+  MIN_SIZE_INCHES,
   PricingError,
   SIZE_PRESETS,
 } from "@/modules/framing/pricing";
+import { useImageRatio } from "../../hooks/use-image-ratio";
+import { DEFAULT_CROP, MAX_ZOOM, MIN_ZOOM, type Crop } from "../../lib/crop";
 
 import { FrameVisualizer } from "../components/frame-visualizer";
 import {
   FramingCustomizer,
   type CustomizerValue,
 } from "../components/framing-customizer";
+import { ImageCropDialog, type CropSize } from "../components/image-crop-dialog";
 
 const CartButton = dynamic(
   () => import("../components/cart-button").then((mod) => mod.CartButton),
@@ -58,6 +74,7 @@ interface ProductOption {
 
 export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
   const trpc = useTRPC();
+  const { t, locale } = useI18n();
   const { data } = useSuspenseQuery(
     trpc.products.getOne.queryOptions({ id: productId })
   );
@@ -93,15 +110,113 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
     ...trpc.framing.getOptions.queryOptions(),
     enabled: customizable,
   });
-  const frames = useMemo(() => framing?.frames ?? [], [framing]);
+  // สินค้าที่ผูกลายกรอบไว้ → แสดงเฉพาะกรอบนั้น
+  const fixedFrameId = linkedFrameId(productData);
+  const frames = useMemo(() => {
+    const all = framing?.frames ?? [];
+    return fixedFrameId ? all.filter((f) => f.id === fixedFrameId) : all;
+  }, [framing, fixedFrameId]);
   const mats = useMemo(() => framing?.mats ?? [], [framing]);
 
   const [custom, setCustom] = useState<CustomizerValue>({
-    frameId: null,
+    frameId: fixedFrameId, // ผูกกรอบไว้ → เลือกให้เลย
     matId: null,
     widthInches: SIZE_PRESETS[0].width,
     heightInches: SIZE_PRESETS[0].height,
   });
+
+  // --- รูปของลูกค้า (พรีวิวในเครื่อง) + รักษาสัดส่วนตามรูป ---
+  // originalImageUrl = ไฟล์ที่ลูกค้าเลือก, userImageUrl = รูปหลังครอป (ใช้แสดงในกรอบ)
+  const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
+  // ไฟล์ที่เพิ่งเลือก ยังไม่ได้กด "ใช้รูปนี้" — ถ้ายกเลิกจะทิ้งไป ไม่ทับรูปเดิม
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
+  const [userImageUrl, setUserImageUrl] = useState<string | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  // ปรับละเอียดหลังครอป: ลากรูปในกรอบ + ซูม
+  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [keepRatio, setKeepRatio] = useState(true);
+  const userRatio = useImageRatio(userImageUrl);
+
+  useEffect(() => {
+    // คืนหน่วยความจำของ blob URL เมื่อเปลี่ยนรูป/ปิดหน้า
+    return () => {
+      if (userImageUrl) URL.revokeObjectURL(userImageUrl);
+    };
+  }, [userImageUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+    };
+  }, [originalImageUrl]);
+
+  const snapInches = (n: number) =>
+    Math.min(Math.max(Math.round(n * 2) / 2, MIN_SIZE_INCHES), MAX_SIZE_INCHES);
+
+  // ได้สัดส่วนรูปแล้ว → ตั้งความสูงให้ตามความกว้าง (เช่น รูป 16:9 กว้าง 8 → สูง 4.5)
+  useEffect(() => {
+    if (!userRatio || !keepRatio) return;
+    setCustom((c) => {
+      const h = snapInches(c.widthInches / userRatio);
+      return h === c.heightInches ? c : { ...c, heightInches: h };
+    });
+  }, [userRatio, keepRatio]);
+
+  // แก้ความกว้าง/สูง/Preset → อีกด้านตามสัดส่วนรูปอัตโนมัติ
+  const handleCustomChange = (next: CustomizerValue) => {
+    if (userRatio && keepRatio) {
+      const widthChanged = next.widthInches !== custom.widthInches;
+      const heightChanged = next.heightInches !== custom.heightInches;
+      if (widthChanged) {
+        next = { ...next, heightInches: snapInches(next.widthInches / userRatio) };
+      } else if (heightChanged) {
+        next = { ...next, widthInches: snapInches(next.heightInches * userRatio) };
+      }
+    }
+    setCustom(next);
+  };
+
+  const handleUserFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
+      toast.error(t("upload.badType"));
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error(t("upload.tooLarge"));
+      return;
+    }
+    setPendingImageUrl(URL.createObjectURL(file));
+    setCropOpen(true);
+  };
+
+  const handleCropped = (url: string, size: CropSize) => {
+    if (pendingImageUrl) setOriginalImageUrl(pendingImageUrl);
+    setPendingImageUrl(null);
+    setUserImageUrl(url);
+    setCrop(DEFAULT_CROP); // รูปใหม่ → เริ่มกึ่งกลางใหม่
+    if (size) {
+      setCustom((c) => ({ ...c, widthInches: size.width, heightInches: size.height }));
+    }
+  };
+
+  const handleCropOpenChange = (open: boolean) => {
+    setCropOpen(open);
+    // ปิดโดยไม่กด "ใช้รูปนี้" → ทิ้งไฟล์ที่เพิ่งเลือก (handleCropped ล้างค่าไว้ก่อนแล้วถ้าครอปสำเร็จ)
+    if (!open) {
+      setPendingImageUrl((p) => {
+        if (p) URL.revokeObjectURL(p);
+        return null;
+      });
+    }
+  };
+
+  const removeUserImage = () => {
+    setUserImageUrl(null);
+    setOriginalImageUrl(null);
+    setCrop(DEFAULT_CROP);
+  };
 
   const selectedFrame = frames.find((f) => f.id === custom.frameId) ?? null;
   const selectedMat = mats.find((m) => m.id === custom.matId) ?? null;
@@ -151,16 +266,6 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
       : {}),
   };
 
-  // px ต่อนิ้วสำหรับพรีวิว: ให้ขนาดจริงของกรอบ/Mat สัมพันธ์กับขนาดภาพ
-  const pxPerInch = 320 / Math.max(custom.widthInches || 8, 1);
-  const previewFramePx = Math.min(
-    Math.max((selectedFrame?.widthInches ?? 0.75) * pxPerInch, 6),
-    48
-  );
-  const previewMatPx = selectedMat
-    ? Math.min(Math.max(MAT_BORDER_INCHES * pxPerInch, 8), 70)
-    : 0;
-
   const handleOptionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedOptionName = e.target.value;
     const option = allOptions.find(opt => opt.name === selectedOptionName);
@@ -178,20 +283,23 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           {customizable ? (
             <div className="p-4 lg:sticky lg:top-4">
               <FrameVisualizer
-                imageSrc={data.image?.url || "/placeholder.png"}
+                imageSrc={userImageUrl}
+                crop={crop}
+                onCropChange={userImageUrl ? setCrop : undefined}
                 frameImageSrc={
                   selectedFrame && typeof selectedFrame.image === "object"
                     ? selectedFrame.image?.url
                     : null
                 }
                 matColor={selectedMat?.colorCode ?? "transparent"}
-                frameWidth={previewFramePx}
-                matWidth={previewMatPx}
                 aspectRatio={
                   custom.widthInches > 0 && custom.heightInches > 0
                     ? custom.widthInches / custom.heightInches
                     : 4 / 3
                 }
+                artworkWidthInches={custom.widthInches || 8}
+                frameWidthInches={selectedFrame?.widthInches ?? 0.75}
+                matWidthInches={selectedMat ? MAT_BORDER_INCHES : 0}
                 alt={data.name}
               />
             </div>
@@ -235,7 +343,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                     configurable={configurable}
                     selection={cartSelection}
                     disabled={customizable && !!pricing.error}
-                    onAdded={() => toast.success("เพิ่มลงตะกร้าแล้ว")}
+                    onAdded={() => toast.success(t("product.addedToCart"))}
                   />
                   <Button
                     className="size-10"
@@ -243,7 +351,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                     onClick={() => {
                       setIsCopied(true);
                       navigator.clipboard.writeText(window.location.href);
-                      toast.success("URL copied to clipboard");
+                      toast.success(t("product.urlCopied"));
                       setTimeout(() => setIsCopied(false), 1000);
                     }}
                     disabled={isCopied}
@@ -259,8 +367,14 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                 {/* Refund Policy */}
                 <p className="text-sm font-medium text-muted-foreground text-right">
                   {data.refundPolicy === "no-refunds"
-                    ? "No refunds"
-                    : `${data.refundPolicy} money back guarantee`}
+                    ? t("product.noRefunds")
+                    : t("product.refund", {
+                        // "30-day" → "30 วัน" ในภาษาไทย
+                        policy:
+                          locale === "th"
+                            ? String(data.refundPolicy).replace(/-day$/, " วัน")
+                            : String(data.refundPolicy),
+                      })}
                 </p>
               </div>
             </div>
@@ -283,12 +397,15 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                 <span className="underline font-medium text-black">
                   {data.tenant.name}
                 </span>
+                {data.tenant.stripeDetailsSubmitted && (
+                  <VerifiedBadge label={t("product.verifiedStore")} />
+                )}
               </Link>
               <div className="w-px h-4 bg-gray-300 hidden sm:block"></div>
               <div className="flex items-center gap-3">
                 <StarRating rating={data.reviewRating} iconClassName="size-4" />
                 <span className="font-medium text-black">
-                  {data.reviewCount} ratings
+                  {t("product.ratings", { count: data.reviewCount })}
                 </span>
               </div>
             </div>
@@ -300,7 +417,7 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
                   htmlFor="product-option"
                   className="text-sm font-medium text-gray-900 mb-2 block"
                 >
-                  Select Option:
+                  {t("product.selectOption")}
                 </label>
                 <select
                   id="product-option"
@@ -325,26 +442,150 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
 
             {customizable && (
               <>
+                <section className="pt-4">
+                  <h3 className="text-sm font-medium mb-2">
+                    {t("upload.title")}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* ซ่อน input ของเบราว์เซอร์ ("Choose File / No file chosen") แล้วใช้ปุ่มแทน */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        handleUserFile(e.target.files?.[0]);
+                        e.target.value = ""; // เลือกไฟล์เดิมซ้ำได้
+                      }}
+                      className="sr-only"
+                      tabIndex={-1}
+                      aria-hidden
+                    />
+                    <Button
+                      type="button"
+                      variant="elevated"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <UploadIcon className="size-4" />
+                      {userImageUrl ? t("upload.change") : t("upload.upload")}
+                    </Button>
+                    {userImageUrl ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="elevated"
+                          onClick={() => setCropOpen(true)}
+                        >
+                          <CropIcon className="size-4" />
+                          {t("upload.recrop")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="elevated"
+                          onClick={removeUserImage}
+                        >
+                          <Trash2Icon className="size-4" />
+                          {t("upload.remove")}
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        {t("upload.hint")}
+                      </span>
+                    )}
+                  </div>
+                  {userImageUrl && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                      <label className="flex items-center gap-2">
+                        {t("upload.zoom")}
+                        <input
+                          type="range"
+                          min={MIN_ZOOM}
+                          max={MAX_ZOOM}
+                          step={0.05}
+                          value={crop.zoom}
+                          onChange={(e) =>
+                            setCrop((c) => ({ ...c, zoom: Number(e.target.value) }))
+                          }
+                          aria-label={t("upload.zoom")}
+                        />
+                        <span className="w-10 tabular-nums">
+                          {crop.zoom.toFixed(2)}×
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setCrop(DEFAULT_CROP)}
+                      >
+                        {t("upload.resetPosition")}
+                      </button>
+                      <p className="w-full text-xs text-muted-foreground">
+                        {t("upload.dragHint")}
+                      </p>
+                    </div>
+                  )}
+                  {userImageUrl && (
+                    <label className="mt-3 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={keepRatio}
+                        onChange={(e) => setKeepRatio(e.target.checked)}
+                      />
+                      {t("upload.keepRatio")}
+                      {userRatio ? ` (${userRatio.toFixed(2)}:1)` : ""}
+                    </label>
+                  )}
+                  <ImageCropDialog
+                    open={cropOpen}
+                    onOpenChange={handleCropOpenChange}
+                    imageSrc={pendingImageUrl ?? originalImageUrl}
+                    initialSize={{ width: custom.widthInches, height: custom.heightInches }}
+                    onCropped={handleCropped}
+                  />
+                </section>
                 <FramingCustomizer
                   frames={frames}
                   mats={mats}
                   value={custom}
-                  onChange={setCustom}
+                  onChange={handleCustomChange}
+                  showFramePrice={!fixedFrameId}
                 />
                 {pricing.breakdown ? (
                   <ul className="text-sm text-muted-foreground border rounded-md p-3 mt-2 space-y-1">
-                    <li className="flex justify-between"><span>ราคาสินค้า</span><span>{formatCurrency(pricing.breakdown.base)}</span></li>
+                    <li className="flex justify-between gap-2">
+                      <span>
+                        {t("price.product")}
+                        {pricing.breakdown.areaSqInches !== null && (
+                          <span className="block text-xs">
+                            {t("price.area", {
+                              w: custom.widthInches,
+                              h: custom.heightInches,
+                              area: pricing.breakdown.areaSqInches.toLocaleString(),
+                              price: formatCurrency(productData.price),
+                            })}
+                          </span>
+                        )}
+                      </span>
+                      <span>{formatCurrency(pricing.breakdown.base)}</span>
+                    </li>
                     {pricing.breakdown.optionModifier !== 0 && (
-                      <li className="flex justify-between"><span>ตัวเลือก</span><span>{formatCurrency(pricing.breakdown.optionModifier)}</span></li>
+                      <li className="flex justify-between"><span>{t("price.option")}</span><span>{formatCurrency(pricing.breakdown.optionModifier)}</span></li>
                     )}
-                    <li className="flex justify-between"><span>ค่ากรอบ</span><span>{formatCurrency(pricing.breakdown.frameCost)}</span></li>
+                    {!fixedFrameId && (
+                      <li className="flex justify-between"><span>{t("price.frame")}</span><span>{formatCurrency(pricing.breakdown.frameCost)}</span></li>
+                    )}
                     {pricing.breakdown.matCost > 0 && (
-                      <li className="flex justify-between"><span>ค่า Mat</span><span>{formatCurrency(pricing.breakdown.matCost)}</span></li>
+                      <li className="flex justify-between"><span>{t("price.mat")}</span><span>{formatCurrency(pricing.breakdown.matCost)}</span></li>
                     )}
-                    <li className="flex justify-between font-semibold text-black border-t pt-1"><span>รวม</span><span>{formatCurrency(pricing.breakdown.unitPrice)}</span></li>
+                    <li className="flex justify-between font-semibold text-black border-t pt-1"><span>{t("price.total")}</span><span>{formatCurrency(pricing.breakdown.unitPrice)}</span></li>
                   </ul>
                 ) : (
-                  <p className="text-sm text-muted-foreground mt-2">{pricing.error}</p>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    {(() => {
+                      const k = pricing.error ? pricingErrorKey(pricing.error) : null;
+                      return k ? t(k.key, k.vars) : pricing.error;
+                    })()}
+                  </p>
                 )}
               </>
             )}
@@ -355,12 +596,12 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           <div className="mx-6 mt-6 border-b"></div>
 
           <div className="p-6 pt-4">
-            <h3 className="text-lg font-semibold mb-2">Description</h3>
+            <h3 className="text-lg font-semibold mb-2">{t("product.description")}</h3>
             {data.description ? (
               <RichText data={data.description} />
             ) : (
               <p className="font-medium text-muted-foreground italic">
-                No description provided
+                {t("product.noDescription")}
               </p>
             )}
           </div>
@@ -369,19 +610,19 @@ export const ProductView = ({ productId, tenantSlug }: ProductViewProps) => {
           <div className="mx-6 border-b"></div>
 
           <div className="m-6 p-6 border rounded-lg">
-            <h3 className="text-lg font-semibold mb-4">Customer Reviews</h3>
+            <h3 className="text-lg font-semibold mb-4">{t("product.customerReviews")}</h3>
             <div className="flex items-center gap-x-2 font-medium mb-4">
               <StarIcon className="size-5 fill-black text-black" />
               <p className="text-xl">{data.reviewRating.toFixed(1)}</p>
               <p className="text-sm text-muted-foreground">
-                Based on {data.reviewCount} reviews
+                {t("product.basedOn", { count: data.reviewCount })}
               </p>
             </div>
 
             <div className="grid grid-cols-[auto_1fr_auto] gap-3 items-center">
               {[5, 4, 3, 2, 1].map((stars) => (
                 <Fragment key={stars}>
-                  <div className="font-medium text-sm w-12">{stars} star</div>
+                  <div className="font-medium text-sm w-12">{t("product.stars", { count: stars })}</div>
                   <Progress
                     value={data.ratingDistribution[stars]}
                     className="h-2"

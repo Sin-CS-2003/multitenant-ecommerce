@@ -256,7 +256,7 @@ export interface Product {
     [k: string]: unknown;
   } | null;
   /**
-   * Price in THB (This is the base price)
+   * Price in THB. ถ้าติ๊ก Customizable frame: ราคานี้คือ "ราคาต่อตารางนิ้ว" แล้วคูณด้วย กว้าง × สูง ที่ลูกค้าเลือก (ใส่ทศนิยมได้ เช่น 1.5)
    */
   price: number;
   /**
@@ -276,6 +276,10 @@ export interface Product {
    * If checked, customers choose a frame, mat and size on the product page. The base price above is added to the frame/mat cost, and shipping address is collected at checkout.
    */
   customizable?: boolean | null;
+  /**
+   * เว้นว่างไว้ ระบบจะเลือกลายกรอบที่ชื่อตรงกับชื่อสินค้าให้อัตโนมัติตอนบันทึก · ถ้าเลือก: หน้าสินค้าจะแสดงเฉพาะลายกรอบนี้ (เลือกให้อัตโนมัติ) และราคาคือราคาสินค้าด้านบน ไม่คิดค่ากรอบต่อนิ้ว · ถ้าเว้นว่าง: ลูกค้าเลือกได้ทุกลาย และคิดค่ากรอบตามราคาต่อนิ้ว
+   */
+  frame?: (string | null) | Frame;
   category?: (string | null) | Category;
   tags?: (string | Tag)[] | null;
   image?: (string | null) | Media;
@@ -311,12 +315,33 @@ export interface Product {
   createdAt: string;
 }
 /**
+ * จัดการลายกรอบรูปและราคาต่อนิ้ว (Moulding Inventory)
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frames".
+ */
+export interface Frame {
+  id: string;
+  name: string;
+  sku?: string | null;
+  image: string | Media;
+  pricePerInch: number;
+  widthInches: number;
+  material?: ('wood' | 'metal' | 'plastic') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "tags".
  */
 export interface Tag {
   id: string;
   name: string;
+  /**
+   * ใส่สีตามโทนของกรอบในแท็กนี้ จะแสดงเป็นวงกลมสีหน้าชื่อแท็กในตัวกรอง Tags (เว้นว่างได้)
+   */
+  colorCode?: string | null;
   products?: (string | Product)[] | null;
   updatedAt: string;
   createdAt: string;
@@ -381,23 +406,6 @@ export interface Review {
   rating: number;
   product: string | Product;
   user: string | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * จัดการลายกรอบรูปและราคาต่อนิ้ว (Moulding Inventory)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "frames".
- */
-export interface Frame {
-  id: string;
-  name: string;
-  sku?: string | null;
-  image: string | Media;
-  pricePerInch: number;
-  widthInches: number;
-  material?: ('wood' | 'metal' | 'plastic') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -600,6 +608,7 @@ export interface ProductsSelect<T extends boolean = true> {
         id?: T;
       };
   customizable?: T;
+  frame?: T;
   category?: T;
   tags?: T;
   image?: T;
@@ -617,6 +626,7 @@ export interface ProductsSelect<T extends boolean = true> {
  */
 export interface TagsSelect<T extends boolean = true> {
   name?: T;
+  colorCode?: T;
   products?: T;
   updatedAt?: T;
   createdAt?: T;

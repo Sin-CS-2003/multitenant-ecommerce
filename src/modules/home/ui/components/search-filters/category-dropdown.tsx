@@ -28,7 +28,6 @@ export const CategoryDropdown = ({
    
 
     const onMuseEnter = () => {
-        console.log("hello")
         if (category.subcategories) {
             setIsOpen(true);
         }

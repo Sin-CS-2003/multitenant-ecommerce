@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/provider";
 
 import { useCart } from "@/modules/checkout/hooks/use-cart";
 import type { CartLineInput } from "@/modules/checkout/schemas";
@@ -31,6 +32,7 @@ export const CartButton = ({
     onAdded,
 }: Props) => {
     const cart = useCart(tenantSlug);
+    const { t } = useI18n();
 
     if (isPurchased) {
         return (
@@ -40,7 +42,7 @@ export const CartButton = ({
                 className="flex-1 font-medium bg-white"
             >
                 <Link prefetch href={`/library/${productId}`}>
-                    View in Library
+                    {t("cart.viewInLibrary")}
                 </Link>
             </Button>
         );
@@ -58,7 +60,7 @@ export const CartButton = ({
                     onAdded?.();
                 }}
             >
-                {inCart ? "Add another to cart" : "Add to cart"}
+                {inCart ? t("cart.addAnother") : t("cart.add")}
             </Button>
         );
     }
@@ -70,8 +72,8 @@ export const CartButton = ({
             onClick={() => cart.toggleProduct(productId)}
         >
             {cart.isProductInCart(productId)
-                ? "Remove from cart"
-                : "Add to cart"
+                ? t("cart.remove")
+                : t("cart.add")
         }
         </Button>
     );

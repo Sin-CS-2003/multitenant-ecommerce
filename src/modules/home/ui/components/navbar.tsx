@@ -10,6 +10,9 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";  
 import { useTRPC } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { UserMenu } from "@/components/user-menu";
+import { useI18n } from "@/i18n/provider";
 
 import { NavbarSidebar } from "./navbar-sidebar";
 
@@ -50,7 +53,7 @@ const NavbarItem = ({
 
 
 const navbarItems = [
-  {href:"/", children: "Home"},
+  {href:"/", labelKey: "nav.home" as const},
   // {href:"/about", children: "About"},
   // {href:"/features", children: "Features"},
   // {href:"/pricing", children: "Pricing"},
@@ -59,6 +62,8 @@ const navbarItems = [
  
 export const Navbar = () => {
   const pathname =  usePathname();
+  const { t } = useI18n();
+  const items = navbarItems.map((item) => ({ href: item.href, children: t(item.labelKey) }));
   const [isSidebarOpen,  setIsSidebarOpen] = useState(false);
 
   const trpc = useTRPC();
@@ -73,13 +78,13 @@ export const Navbar = () => {
         </Link>
 
         <NavbarSidebar 
-          items={navbarItems}
+          items={items}
           open={isSidebarOpen}
           onOpenChange={setIsSidebarOpen}
         />
         
         <div className="items-center gap-4 hidden lg:flex">
-          {navbarItems.map((item) =>(
+          {items.map((item) =>(
             <NavbarItem
               key = {item.href}
               href =  {item.href}
@@ -90,26 +95,25 @@ export const Navbar = () => {
           ))} 
         </div>
         
+        {/* ปุ่มเปลี่ยนภาษา + Log in หรือ โปรไฟล์ (มี Dashboard อยู่ในเมนู) อยู่กลุ่มเดียวกันทางขวา */}
+        <div className="hidden lg:flex self-stretch items-center">
+        <LanguageSwitcher className="mx-4" />
         {session.data?.user ? (
-        <div className= "hidden lg:flex">
-            <Button
-              asChild
-              className="border-l  border-t-0 border-b-0 border-r-0 px-12 h-full rounded-none bg-black hover:bg-pink-400 hover:text-black transition-colors text-lg"
-            >
-              <Link href="/admin">
-                Dashboard
-              </Link>
-            </Button>
+        <div className= "flex h-full">
+            <UserMenu
+              username={session.data.user.username}
+              email={session.data.user.email}
+            />
           </div>
         ) : (
-        <div className= "hidden lg:flex">
+        <div className= "flex h-full">
             <Button
               asChild
               variant="secondary"
               className="border-l  border-t-0 border-b-0 border-r-0 px-12 h-full rounded-none bg-white hover:bg-pink-400 transition-colors text-lg"
             >
               <Link prefetch href="/sign-in">
-              log in 
+              {t("nav.login")}
               </Link>
             </Button>
             <Button
@@ -117,12 +121,14 @@ export const Navbar = () => {
               className="border-l  border-t-0 border-b-0 border-r-0 px-12 h-full rounded-none bg-black hover:bg-pink-400 hover:text-black transition-colors text-lg"
             >
               <Link prefetch href="/sign-up">
-              Start selling
+              {t("nav.startSelling")}
               </Link>
             </Button>
           </div>
         )}
-          <div className="flex lg:hidden items-center justtify-center">
+        </div>
+          <div className="flex lg:hidden items-center justify-center gap-2 pr-2">
+            <LanguageSwitcher />
             <Button
               variant="ghost"
               className="size-12 border border-transparent bg-white"

@@ -9,6 +9,9 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/trpc/client";
 import { generateTenantURL } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { VerifiedBadge } from "@/components/verified-badge";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useI18n } from "@/i18n/provider";
 
 const CheckoutButton = dynamic(
   () =>
@@ -32,6 +35,7 @@ interface Props {
 export const Navbar = ({ slug }: Props) => {
   const trpc = useTRPC();
   const { data } = useSuspenseQuery(trpc.tenants.getOne.queryOptions({ slug }));
+  const { t } = useI18n();
 
   return (
     <nav className="h-20 border-b font-medium bg-white">
@@ -50,8 +54,12 @@ export const Navbar = ({ slug }: Props) => {
             />
           )}
           <p className="text-xl">{data.name}</p>
+          {data.stripeDetailsSubmitted && <VerifiedBadge size={20} label={t("product.verifiedStore")} />}
         </Link>
-        <CheckoutButton hideIfEmpty tenantSlug={slug} />
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <CheckoutButton hideIfEmpty tenantSlug={slug} />
+        </div>
       </div>
     </nav>
   );

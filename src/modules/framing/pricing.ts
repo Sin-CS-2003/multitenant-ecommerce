@@ -6,14 +6,20 @@
  * compute the amount that is actually charged (the client is never trusted).
  *
  * Formula (all amounts in THB, rounded to whole baht):
- *   unitPrice = product.price
+ *   unitPrice = base
  *             + option.priceModifier
  *             + frameCost
  *             + mat.price
+ *   base      = product.price × width × height   (customizable products:
+ *               product.price is the price per square inch of artwork)
+ *             = product.price                    (other products)
  *   frameCost = frame.pricePerInch × framePerimeterInches
  *   framePerimeterInches = 2 × (outerWidth + outerHeight) + 8 × frame.widthInches
  *   outerWidth / outerHeight = artwork size (+ 2 × MAT_BORDER_INCHES when a mat is chosen)
  *   (the "8 × frame face width" part is the allowance for the 4 mitred corners)
+ *
+ * Products with a linked frame (product.frame) are sold at their own price:
+ * only that frame may be chosen, and frameCost is 0 (base still scales with size).
  */
 
 export const MAT_BORDER_INCHES = 2;
@@ -39,10 +45,20 @@ export type FramingSelection = {
 type PricingProduct = {
   price: number;
   customizable?: boolean | null;
+  /** Frame linked to the product (ID, or the populated doc) */
+  frame?: string | { id: string } | null;
   options?: { name: string; priceModifier: number }[] | null;
 };
 
-type PricingFrame = { name?: string; pricePerInch: number; widthInches: number };
+type PricingFrame = { id?: string; name?: string; pricePerInch: number; widthInches: number };
+
+/** ID of the frame linked to the product, or null when any frame may be chosen */
+export const linkedFrameId = (product: Pick<PricingProduct, "frame">) =>
+  !product.frame
+    ? null
+    : typeof product.frame === "object"
+      ? product.frame.id
+      : product.frame;
 type PricingMat = { name?: string; price?: number | null };
 
 export class PricingError extends Error {
@@ -54,7 +70,10 @@ export class PricingError extends Error {
 
 export type PriceBreakdown = {
   unitPrice: number;
+  /** ราคาสินค้า (สินค้าปรับแต่งได้ = product.price × กว้าง × สูง) */
   base: number;
+  /** กว้าง × สูง (ตร.นิ้ว) เมื่อเป็นสินค้าปรับแต่งได้ ไม่งั้น null */
+  areaSqInches: number | null;
   optionModifier: number;
   frameCost: number;
   matCost: number;
@@ -84,6 +103,8 @@ export function calculateLinePrice(args: {
     summary.push(`Option: ${option.name}`);
   }
 
+  let base = product.price;
+  let areaSqInches: number | null = null;
   let frameCost = 0;
   let matCost = 0;
 
@@ -92,6 +113,10 @@ export function calculateLinePrice(args: {
     const { widthInches: w, heightInches: h } = selection;
 
     if (!frame) throw new PricingError("Please choose a frame");
+    const fixedFrameId = linkedFrameId(product);
+    if (fixedFrameId && frame.id !== fixedFrameId) {
+      throw new PricingError("This frame is not available for this product");
+    }
     if (!w || !h || !Number.isFinite(w) || !Number.isFinite(h)) {
       throw new PricingError("Please enter the artwork size");
     }
@@ -104,13 +129,18 @@ export function calculateLinePrice(args: {
       );
     }
 
+    // ราคาสินค้าของสินค้าปรับแต่งได้ = ราคาต่อตารางนิ้ว × กว้าง × สูง (ขนาดภาพ)
+    areaSqInches = w * h;
+    base = round(product.price * areaSqInches);
+
     const matBorder = mat ? MAT_BORDER_INCHES : 0;
     const outerW = w + 2 * matBorder;
     const outerH = h + 2 * matBorder;
     const perimeter =
       2 * (outerW + outerH) + 2 * MITRE_CORNERS * frame.widthInches;
 
-    frameCost = round(frame.pricePerInch * perimeter);
+    // linked frame → the product price already includes the frame
+    frameCost = fixedFrameId ? 0 : round(frame.pricePerInch * perimeter);
     matCost = mat ? round(mat.price ?? 0) : 0;
 
     summary.push(`Frame: ${frame.name ?? "-"}`);
@@ -118,12 +148,13 @@ export function calculateLinePrice(args: {
     summary.push(`Size: ${w} × ${h} in`);
   }
 
-  const unitPrice = round(product.price + optionModifier + frameCost + matCost);
+  const unitPrice = round(base + optionModifier + frameCost + matCost);
   if (unitPrice < 0) throw new PricingError("Invalid price");
 
   return {
     unitPrice,
-    base: product.price,
+    base,
+    areaSqInches,
     optionModifier,
     frameCost,
     matCost,

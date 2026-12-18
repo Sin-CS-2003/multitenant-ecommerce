@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { ListFilterIcon } from "lucide-react";
+import { useI18n } from "@/i18n/provider";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ interface Props {
 };
 
 export const Categories = ({ data }: Props) => {
+    const { t } = useI18n();
     const params = useParams();
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -117,7 +119,7 @@ export const Categories = ({ data }: Props) => {
                     )}
                     onClick={() => setIsSidebarOpen(true)}
                 >
-                    View All 
+                    {t("categories.viewAll")}
                         <ListFilterIcon className="ml-2"/>
                     </Button>
                 </div>

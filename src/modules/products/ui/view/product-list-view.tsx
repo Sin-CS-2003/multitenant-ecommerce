@@ -1,4 +1,8 @@
+"use client";
+
 import { Suspense } from "react";
+
+import { useI18n } from "@/i18n/provider";
 
 import { ProductSort } from "../components/product-sorts";
 import { ProductFilters } from "../components/product-filters";
@@ -12,10 +16,11 @@ interface Props {
 }
             
 export const ProductListView = ({ category, tenantSlug, narrowView }: Props) => {
+    const { t } = useI18n();
     return (        
     <div className="px-4 lg:px-12 py-8 flex flex-col gap-4">
         <div className="flex flex-col lg:flex-row lg:items-center gap-y-2 lg:gap-y-0 justify-between">
-            <p className="text-2xl font-medium">Curated for you</p>
+            <p className="text-2xl font-medium">{t("list.curatedForYou")}</p>
             <ProductSort />
             </div>
 

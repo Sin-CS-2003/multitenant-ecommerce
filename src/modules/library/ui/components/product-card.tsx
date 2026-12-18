@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { VerifiedBadge } from "@/components/verified-badge";
+import { useI18n } from "@/i18n/provider";
 import { StarIcon } from "lucide-react";
 
 interface ProductCardProps {
@@ -9,6 +11,7 @@ interface ProductCardProps {
     imageUrl?: string | null;
     tenantSlug: string;
     tenantImageUrl?: string | null;
+    tenantVerified?: boolean;
     reviewRating: number;
     reviewCount: number;
 }
@@ -19,9 +22,11 @@ export const ProductCard = ({
     imageUrl,
     tenantSlug,
     tenantImageUrl,
+    tenantVerified,
     reviewRating, 
     reviewCount,
 }: ProductCardProps ) => {
+    const { t } = useI18n();
     return (
     <Link prefetch href={`/library/${id}`}>
         <div className="hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-shadow border rounded-md bg-white overflow-hidden h-full flex flex-col">
@@ -46,6 +51,7 @@ export const ProductCard = ({
                          />    
                         )}
                         <p className="text-sm underline font-medium">{tenantSlug}</p>
+                        {tenantVerified && <VerifiedBadge size={14} label={t("product.verifiedStore")} />}
                     </div>
                     {reviewCount > 0 && (
                         <div className="flex items-center gap-1">

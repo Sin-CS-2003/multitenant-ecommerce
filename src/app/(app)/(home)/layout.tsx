@@ -18,11 +18,14 @@ const Layout= async ({ children }: Props) => {
     void queryClient.prefetchQuery(
         trpc.categories.getMany.queryOptions(),
     );
+    // รอ session ให้เสร็จฝั่ง server → Navbar กับ SearchFilters (ปุ่ม Library)
+    // render ตรงกันทั้ง server/client ไม่เกิด hydration mismatch
+    await queryClient.prefetchQuery(trpc.auth.session.queryOptions());
 
     return(
         <div className="flex flex-col min-h-screen">
-            <Navbar />
             <HydrationBoundary state={dehydrate(queryClient)}>
+            <Navbar />
             <Suspense fallback={<SearchFiltersSkeleton/>}>
                 <SearchFilters/>
             </Suspense>

@@ -1,4 +1,5 @@
 import { ChangeEvent } from "react";
+import { useI18n } from "@/i18n/provider";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@radix-ui/react-label";
@@ -37,6 +38,7 @@ export const PriceFilter = ({
     onMinPriceChange,
     onMaxPriceChange, 
 }: Props) => {
+    const { t } = useI18n();
     const handleMinPriceChange =(e: ChangeEvent<HTMLInputElement>) => {
         // Get the raw input value and extract only numeric values
         const numericValue = e.target.value.replace(/[^0-9.]/g, "");
@@ -53,18 +55,18 @@ export const PriceFilter = ({
         <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2">
                 <Label className="font-medium text-base">
-                    Minimum price
+                    {t("filters.minPrice")}
                 </Label>
                 <Input
                     type="text"
-                    placeholder="$0"
+                    placeholder="฿0"
                     value={minPrice ? formatAsCurrency(minPrice) : ""}
                     onChange={handleMinPriceChange}
                 />
             </div>
             <div className="flex flex-col gap-2">
                 <Label className="font-medium text-base">
-                    Maximum price
+                    {t("filters.maxPrice")}
                 </Label>
                 <Input
                     type="text"
